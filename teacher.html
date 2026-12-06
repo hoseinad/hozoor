@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>پنل استاد - حضور و غیاب هوشمند</title>
+  <script
+    src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
+    onerror="var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';document.head.appendChild(s);"
+  ></script>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 520px; background: #1e293b;
+      border-radius: 18px; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+    h1 { margin: 0 0 18px; font-size: 20px; text-align: center; color: #38bdf8; }
+    label { display: block; margin-bottom: 6px; font-size: 13px; color: #cbd5e1; }
+    select, input {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155;
+      background: #0f172a; color: #fff; font-size: 14px; outline: none;
+    }
+    .row { display: flex; gap: 8px; margin-top: 10px; }
+    button {
+      border: none; border-radius: 10px; padding: 11px 14px; font-size: 14px;
+      cursor: pointer; font-weight: bold; transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: #0284c7; color: #fff; width: 100%; margin-top: 14px; }
+    .btn-stop { background: #dc2626; color: #fff; width: 100%; margin-top: 14px; }
+    .btn-add { background: #10b981; color: #fff; white-space: nowrap; }
+    .btn-del { background: #475569; color: #fff; white-space: nowrap; }
+    .qr-panel {
+      display: none; margin-top: 22px; text-align: center;
+      background: #0f172a; padding: 22px; border-radius: 14px;
+    }
+    .class-badge {
+      display: inline-block; background: #0369a1; padding: 6px 14px;
+      border-radius: 999px; font-size: 14px; margin-bottom: 16px;
+    }
+    #qrcode {
+      display: inline-block; background: #fff; padding: 14px; border-radius: 14px;
+    }
+    #qrcode svg {
+      width: 260px; height: 260px; display: block;
+    }
+    .timer-text { margin-top: 14px; font-size: 14px; color: #cbd5e1; }
+    .progress-wrap {
+      width: 100%; height: 10px; background: #334155; border-radius: 999px;
+      overflow: hidden; margin-top: 8px;
+    }
+    .progress-bar {
+      height: 100%; width: 100%; background: #38bdf8; transition: width 0.1s linear;
+    }
+    .hint { font-size: 12px; color: #94a3b8; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>پنل استاد | حضور و غیاب QR پویا</h1>
+
+    <label for="classSelect">انتخاب کلاس جاری:</label>
+    <div class="row" style="margin-top:0;">
+      <select id="classSelect"></select>
+      <button class="btn-del" id="deleteClassBtn" title="حذف کلاس انتخاب‌شده">حذف</button>
+    </div>
+
+    <div class="row">
+      <input type="text" id="newClassInput" placeholder="افزودن نام کلاس جدید (مثلاً: طراحی وب - گروه ۲)" />
+      <button class="btn-add" id="addClassBtn">افزودن</button>
+    </div>
+
+    <button class="btn-primary" id="toggleBtn">شروع حضور و غیاب</button>
+
+    <div class="qr-panel" id="qrPanel">
+      <div class="class-badge" id="activeClassLabel"></div><br />
+      <div id="qrcode"></div>
+      <div class="timer-text">تغییر خودکار کد تا <strong id="secondsLeft">15</strong> ثانیه دیگر</div>
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="hint">لینک صفحه دانشجو را در گروه ارسال کنید تا این کد را اسکن کنند.</div>
+    </div>
+  </div>
+
+  <script>
+    // باید دقیقاً با SECRET_KEY در فایل Code.gs یکسان باشد
+    const SECRET_KEY = "UNI_ATTEND_2026_SECRET_KEY";
+    const REFRESH_MS = 15000;
+
+    const DEFAULT_CLASSES = [
+      "طراحی وب - گروه ۱",
+      "ساختمان داده",
+      "پایگاه داده",
+      "مهندسی نرم‌افزار"
+    ];
+
+    const classSelect = document.getElementById("classSelect");
+    const newClassInput = document.getElementById("newClassInput");
+    const addClassBtn = document.getElementById("addClassBtn");
+    const deleteClassBtn = document.getElementById("deleteClassBtn");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const qrPanel = document.getElementById("qrPanel");
+    const activeClassLabel = document.getElementById("activeClassLabel");
+    const qrContainer = document.getElementById("qrcode");
+    const secondsLeftEl = document.getElementById("secondsLeft");
+    const progressBar = document.getElementById("progressBar");
+
+    let classes = JSON.parse(localStorage.getItem("teacher_classes") || "null") || DEFAULT_CLASSES;
+    let isRunning = false;
+    let timerInterval = null;
+    let lastBucket = -1;
+
+    function renderClasses(selectedName) {
+      classSelect.innerHTML = "";
+      classes.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        classSelect.appendChild(opt);
+      });
+      if (selectedName && classes.includes(selectedName)) {
+        classSelect.value = selectedName;
+      }
+      localStorage.setItem("teacher_classes", JSON.stringify(classes));
+    }
+
+    addClassBtn.addEventListener("click", () => {
+      const name = newClassInput.value.trim();
+      if (!name) return;
+      if (!classes.includes(name)) {
+        classes.push(name);
+      }
+      renderClasses(name);
+      newClassInput.value = "";
+    });
+
+    deleteClassBtn.addEventListener("click", () => {
+      if (classes.length <= 1) {
+        alert("حداقل یک کلاس باید در لیست باقی بماند.");
+        return;
+      }
+      const current = classSelect.value;
+      classes = classes.filter(c => c !== current);
+      renderClasses();
+    });
+
+    toggleBtn.addEventListener("click", () => {
+      if (!isRunning) {
+        if (!classSelect.value) return alert("ابتدا یک کلاس انتخاب کنید.");
+        isRunning = true;
+        lastBucket = -1;
+        classSelect.disabled = true;
+        toggleBtn.textContent = "توقف حضور و غیاب";
+        toggleBtn.className = "btn-stop";
+        qrPanel.style.display = "block";
+        activeClassLabel.textContent = "کلاس فعال: " + classSelect.value;
+        tick();
+        timerInterval = setInterval(tick, 100);
+      } else {
+        isRunning = false;
+        clearInterval(timerInterval);
+        classSelect.disabled = false;
+        toggleBtn.textContent = "شروع حضور و غیاب";
+        toggleBtn.className = "btn-primary";
+        qrPanel.style.display = "none";
+      }
+    });
+
+    function tick() {
+      const now = Date.now();
+      const bucket = Math.floor(now / REFRESH_MS);
+      const elapsed = now % REFRESH_MS;
+      const remainingMs = REFRESH_MS - elapsed;
+
+      secondsLeftEl.textContent = Math.ceil(remainingMs / 1000);
+      progressBar.style.width = ((remainingMs / REFRESH_MS) * 100) + "%";
+
+      if (bucket !== lastBucket) {
+        lastBucket = bucket;
+        generateQR(classSelect.value, bucket);
+      }
+    }
+
+    function generateQR(className, bucket) {
+      if (typeof qrcode === "undefined") {
+        qrContainer.innerHTML =
+          '<div style="color:#dc2626;padding:16px;font-size:13px;">کتابخانه QR بارگذاری نشد. اتصال اینترنت را بررسی و صفحه را رفرش کنید.</div>';
+        return;
+      }
+      try {
+        // پشتیبانی کامل از حروف فارسی (UTF-8)
+        qrcode.stringToBytes = function (s) {
+          return Array.from(new TextEncoder().encode(s));
+        };
+
+        const token = sha256(SECRET_KEY + "|" + bucket + "|" + encodeURIComponent(className)).slice(0, 16);
+        const payload = JSON.stringify({ c: className, b: bucket, t: token });
+
+        const qr = qrcode(0, "M");
+        qr.addData(payload, "Byte");
+        qr.make();
+        qrContainer.innerHTML = qr.createSvgTag(8, 2);
+      } catch (e) {
+        qrContainer.innerHTML =
+          '<div style="color:#dc2626;padding:16px;font-size:13px;">خطا در ساخت QR: ' + e.message + "</div>";
+      }
+    }
+
+    // تابع SHA-256 هماهنگ با Google Apps Script
+    function sha256(ascii) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      const mathPow = Math.pow;
+      const maxWord = mathPow(2, 32);
+      let result = "";
+      const words = [];
+      const asciiBitLength = ascii.length * 8;
+      let hash = (sha256.h = sha256.h || []);
+      const k = (sha256.k = sha256.k || []);
+      let primeCounter = k.length;
+      const isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += "\x80";
+      while ((ascii.length % 64) - 56) ascii += "\x00";
+      for (let i = 0; i < ascii.length; i++) {
+        const j = ascii.charCodeAt(i);
+        words[i >> 2] |= j << ((3 - (i % 4)) * 8);
+      }
+      words[words.length] = (asciiBitLength / maxWord) | 0;
+      words[words.length] = asciiBitLength;
+      for (let j = 0; j < words.length;) {
+        const w = words.slice(j, (j += 16));
+        const oldHash = hash;
+        hash = hash.slice(0, 8);
+        for (let i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = hash[0], e = hash[4];
+          const temp1 =
+            hash[7] +
+            (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+            ((e & hash[5]) ^ (~e & hash[6])) +
+            k[i] +
+            (w[i] =
+              i < 16
+                ? w[i]
+                : (w[i - 16] +
+                    (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                    w[i - 7] +
+                    (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                  0);
+          const temp2 =
+            (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+            ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash = [(temp1 + temp2) | 0].concat(hash);
+          hash[4] = (hash[4] + temp1) | 0;
+        }
+        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (let i = 0; i < 8; i++) {
+        for (let j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += (b < 16 ? "0" : "") + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    renderClasses();
+  </script>
+</body>
+</html>
