@@ -222,11 +222,12 @@
 
     .btn-add, .btn-del {
       white-space: nowrap;
-      padding: 9px 16px;
+      padding: 9px 14px;
       font-size: 12px;
       box-shadow: none;
     }
-    .btn-del { color: var(--text-muted); border-color: var(--border); }
+    .btn-del { color: #fecaca; border-color: rgba(254, 202, 202, 0.25); }
+    .btn-del:hover:not(:disabled) { background: #dc2626; color: #fff; border-color: #dc2626; }
 
     .btn-logout {
       padding: 7px 14px;
@@ -249,7 +250,7 @@
     }
 
     .row { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
-    .row > * { flex: 1; min-width: 190px; }
+    .row > * { flex: 1; min-width: 210px; }
     .row-nowrap { display: flex; gap: 10px; align-items: flex-end; margin-top: 10px; }
 
     .date-inputs { display: flex; gap: 8px; align-items: center; }
@@ -481,12 +482,12 @@
           <label for="classSelect" style="margin-top:0;">انتخاب کلاس جاری</label>
           <div class="row-nowrap" style="margin-top:0;">
             <select id="classSelect"></select>
-            <button class="btn-del" id="deleteClassBtn">حذف</button>
+            <button type="button" class="btn-del" id="deleteClassBtn">حذف کلاس</button>
           </div>
 
           <div class="row-nowrap">
             <input type="text" id="newClassInput" placeholder="افزودن نام کلاس جدید (مثلاً: طراحی وب - گروه ۲)" />
-            <button class="btn-add" id="addClassBtn">افزودن +</button>
+            <button type="button" class="btn-add" id="addClassBtn">افزودن +</button>
           </div>
 
           <button class="btn-primary" id="toggleBtn">شروع حضور و غیاب</button>
@@ -533,7 +534,10 @@
           <div class="row" style="margin-top:0;">
             <div>
               <label for="filterClass" style="margin-top:0;">فیلتر بر اساس کلاس</label>
-              <select id="filterClass"></select>
+              <div class="row-nowrap" style="margin-top:0;">
+                <select id="filterClass"></select>
+                <button type="button" class="btn-del" id="deleteFilterClassBtn" disabled>حذف کلاس</button>
+              </div>
             </div>
             <div>
               <label style="margin-top:0;">تاریخ شمسی دلخواه (روز / ماه / سال)</label>
@@ -634,6 +638,7 @@
     const liveTableBody = document.getElementById("liveTableBody");
 
     const filterClass = document.getElementById("filterClass");
+    const deleteFilterClassBtn = document.getElementById("deleteFilterClassBtn");
     const filterYear = document.getElementById("filterYear");
     const filterMonth = document.getElementById("filterMonth");
     const filterDay = document.getElementById("filterDay");
@@ -660,6 +665,14 @@
       return String(str || "")
         .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
         .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+    }
+
+    function normalizeFa(str) {
+      return String(str || "")
+        .replace(/ي/g, "ی")
+        .replace(/ك/g, "ک")
+        .replace(/\s+/g, " ")
+        .trim();
     }
 
     function isSuspicious(flag) {
@@ -827,15 +840,15 @@
 
     function enterDashboard(teacher) {
       currentTeacher = teacher;
-      if (!Array.isArray(currentTeacher.classes) || currentTeacher.classes.length === 0) {
-        currentTeacher.classes = ["طراحی وب - گروه ۱"];
+      if (!Array.isArray(currentTeacher.classes)) {
+        currentTeacher.classes = [];
       }
       localStorage.setItem("teacher_session", JSON.stringify(currentTeacher));
       teacherNameLabel.textContent = currentTeacher.fullName + " (" + currentTeacher.username + ")";
       authSection.style.display = "none";
       dashboardSection.style.display = "block";
       hideMsg(authMsg);
-      renderClasses();
+      renderAllClassDropdowns();
     }
 
     logoutBtn.addEventListener("click", () => {
@@ -875,19 +888,50 @@
       loadArchive(false);
     });
 
-    function renderClasses(selectedName) {
+    // همگام‌سازی همزمان هر دو لیست کلاس (برگزاری کلاس + فیلتر آرشیو)
+    function renderAllClassDropdowns(preferredQrClass, preferredFilterClass) {
+      const classes = Array.isArray(currentTeacher.classes) ? currentTeacher.classes : [];
+      const prevQr = preferredQrClass !== undefined ? preferredQrClass : classSelect.value;
+      const prevFilter = preferredFilterClass !== undefined ? preferredFilterClass : filterClass.value;
+
+      // ۱. لیست بخش برگزاری کلاس
       classSelect.innerHTML = "";
-      currentTeacher.classes.forEach(c => {
+      if (classes.length === 0) {
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "کلاسی تعریف نشده (از کادر پایین اضافه کنید)";
+        classSelect.appendChild(emptyOpt);
+        deleteClassBtn.disabled = true;
+      } else {
+        classes.forEach(c => {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c;
+          classSelect.appendChild(opt);
+        });
+        classSelect.value = classes.includes(prevQr) ? prevQr : classes[0];
+        deleteClassBtn.disabled = false;
+      }
+
+      // ۲. لیست بخش فیلتر بر اساس کلاس در آرشیو
+      filterClass.innerHTML = '<option value="ALL">همه کلاس‌ها</option>';
+      classes.forEach(c => {
         const opt = document.createElement("option");
         opt.value = c;
         opt.textContent = c;
-        classSelect.appendChild(opt);
+        filterClass.appendChild(opt);
       });
-      if (selectedName && currentTeacher.classes.includes(selectedName)) {
-        classSelect.value = selectedName;
-      }
+      filterClass.value = classes.includes(prevFilter) ? prevFilter : "ALL";
+      updateFilterDeleteButtonState();
+
       localStorage.setItem("teacher_session", JSON.stringify(currentTeacher));
     }
+
+    function updateFilterDeleteButtonState() {
+      deleteFilterClassBtn.disabled = !filterClass.value || filterClass.value === "ALL";
+    }
+
+    filterClass.addEventListener("change", updateFilterDeleteButtonState);
 
     async function syncClassesToServer() {
       try {
@@ -900,34 +944,60 @@
       } catch {}
     }
 
+    // تابع واحد برای حذف کلاس و همگام‌سازی همزمان در هر دو بخش
+    async function deleteClassByName(className, triggeredFromArchive) {
+      if (!className || className === "ALL") return;
+      const confirmed = confirm(
+        "آیا مطمئن هستید کلاس «" + className + "» حذف شود؟\nاین کلاس همزمان از لیست برگزاری کلاس و لیست فیلتر آرشیو حذف می‌شود."
+      );
+      if (!confirmed) return;
+
+      if (isRunning && classSelect.value === className) {
+        stopAttendance();
+      }
+
+      currentTeacher.classes = currentTeacher.classes.filter(c => c !== className);
+      renderAllClassDropdowns(undefined, triggeredFromArchive ? "ALL" : undefined);
+      await syncClassesToServer();
+
+      if (triggeredFromArchive) {
+        showMsg(archiveMsg, "ok", "کلاس «" + className + "» از هر دو لیست حذف شد.");
+        loadArchive(false);
+      } else {
+        showMsg(dashMsg, "ok", "کلاس «" + className + "» از هر دو لیست حذف شد.");
+      }
+    }
+
     addClassBtn.addEventListener("click", async () => {
-      const name = newClassInput.value.trim();
+      const name = normalizeFa(newClassInput.value);
       if (!name) return;
       if (!currentTeacher.classes.includes(name)) {
         currentTeacher.classes.push(name);
       }
-      renderClasses(name);
+      renderAllClassDropdowns(name, undefined);
       newClassInput.value = "";
+      hideMsg(dashMsg);
       await syncClassesToServer();
     });
 
-    deleteClassBtn.addEventListener("click", async () => {
-      if (currentTeacher.classes.length <= 1) {
-        return showMsg(dashMsg, "err", "حداقل یک کلاس باید در لیست باقی بماند.");
-      }
-      const cur = classSelect.value;
-      currentTeacher.classes = currentTeacher.classes.filter(c => c !== cur);
-      renderClasses();
-      await syncClassesToServer();
+    deleteClassBtn.addEventListener("click", () => {
+      deleteClassByName(classSelect.value, false);
+    });
+
+    deleteFilterClassBtn.addEventListener("click", () => {
+      deleteClassByName(filterClass.value, true);
     });
 
     toggleBtn.addEventListener("click", () => {
       if (!isRunning) {
-        if (!classSelect.value) return showMsg(dashMsg, "err", "ابتدا یک کلاس انتخاب کنید.");
+        if (!classSelect.value) {
+          return showMsg(dashMsg, "err", "ابتدا یک کلاس اضافه و انتخاب کنید.");
+        }
         hideMsg(dashMsg);
         isRunning = true;
         lastBucket = -1;
         classSelect.disabled = true;
+        deleteClassBtn.disabled = true;
         toggleBtn.textContent = "توقف حضور و غیاب";
         toggleBtn.className = "btn-stop";
         qrPanel.style.display = "block";
@@ -946,6 +1016,7 @@
       clearInterval(timerInterval);
       clearInterval(livePollInterval);
       classSelect.disabled = false;
+      deleteClassBtn.disabled = !currentTeacher || currentTeacher.classes.length === 0;
       toggleBtn.textContent = "شروع حضور و غیاب";
       toggleBtn.className = "btn-primary";
       qrPanel.style.display = "none";
@@ -1084,15 +1155,10 @@
           todayShamsiLabel.textContent = todayShamsi;
         }
 
-        const allClasses = Array.from(new Set([...(currentTeacher.classes || []), ...(res.availableClasses || [])]));
-        filterClass.innerHTML = '<option value="ALL">همه کلاس‌ها</option>';
-        allClasses.forEach(c => {
-          const opt = document.createElement("option");
-          opt.value = c;
-          opt.textContent = c;
-          filterClass.appendChild(opt);
-        });
-        filterClass.value = allClasses.includes(selectedClass) ? selectedClass : "ALL";
+        if (Array.isArray(res.teacherClasses)) {
+          currentTeacher.classes = res.teacherClasses;
+          renderAllClassDropdowns(undefined, selectedClass);
+        }
 
         currentArchiveRecords = res.records || [];
         archiveCount.textContent = currentArchiveRecords.length;
