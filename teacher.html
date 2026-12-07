@@ -3,179 +3,455 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>پنل مدیریت استاد - حضور و غیاب هوشمند</title>
+  <title>پنل مدیریت استاد | سامانه حضور</title>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <script
     src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
     onerror="var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';document.head.appendChild(s);"
   ></script>
   <style>
-    * { box-sizing: border-box; font-family: Tahoma, system-ui, sans-serif; }
-    body {
-      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
-      display: flex; align-items: flex-start; justify-content: center; padding: 20px 14px;
+    :root {
+      --bg-outer: #1b1d20;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.24);
+      --text-main: #f3f4f6;
+      --text-muted: #8b8f98;
+      --text-dim: #555962;
     }
-    .container { width: 100%; max-width: 780px; }
-    .card {
-      background: #1e293b; border-radius: 18px; padding: 24px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.4); margin-bottom: 18px;
-    }
-    h1 { margin: 0 0 8px; font-size: 20px; text-align: center; color: #38bdf8; }
-    h2 { margin: 0 0 14px; font-size: 16px; color: #38bdf8; }
-    .sub { text-align: center; font-size: 12px; color: #94a3b8; margin-bottom: 16px; }
-    label { display: block; margin: 12px 0 6px; font-size: 13px; color: #cbd5e1; }
-    input, select {
-      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155;
-      background: #0f172a; color: #fff; font-size: 14px; outline: none;
-    }
-    input:focus, select:focus { border-color: #38bdf8; }
-    .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-    .row > * { flex: 1; min-width: 180px; }
-    .row-nowrap { display: flex; gap: 8px; margin-top: 10px; }
 
-    .date-inputs {
-      display: flex; gap: 6px; align-items: center;
+    * { box-sizing: border-box; font-family: 'Vazirmatn', Tahoma, system-ui, sans-serif; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text-main);
+      background-color: var(--bg-outer);
+      background-image:
+        radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.06) 0%, transparent 45%),
+        linear-gradient(145deg, #25282d 0%, #15171a 55%, #0e0f12 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px 14px;
     }
-    .date-inputs input {
-      text-align: center; padding: 11px 6px; font-size: 13.5px;
+
+    .stage {
+      width: 100%;
+      max-width: 980px;
+      background:
+        radial-gradient(circle at 80% 10%, rgba(255, 255, 255, 0.04) 0%, transparent 42%),
+        linear-gradient(160deg, #1b1d21 0%, #111215 100%);
+      border: 1px solid var(--border);
+      box-shadow: 0 35px 90px rgba(0, 0, 0, 0.72);
+      padding: 34px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
     }
-    .date-inputs .slash {
-      color: #64748b; font-weight: bold; font-size: 16px; user-select: none;
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-    .date-quick {
-      display: flex; gap: 6px; margin-top: 6px;
+
+    .brand {
+      text-decoration: none;
+      color: var(--text-main);
+      font-weight: 900;
+      font-size: 15px;
+      line-height: 1.05;
+      letter-spacing: 2px;
+      display: flex;
+      flex-direction: column;
+      border-right: 2px solid var(--text-main);
+      padding-right: 10px;
     }
-    .btn-mini {
-      flex: 1; background: #334155; color: #e2e8f0; padding: 6px 8px;
-      font-size: 11.5px; border-radius: 8px; font-weight: normal;
+
+    .nav {
+      display: flex;
+      gap: 24px;
+      font-size: 12px;
+    }
+
+    .nav a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.2s;
+      padding-bottom: 4px;
+      position: relative;
+    }
+
+    .nav a:hover, .nav a.active { color: var(--text-main); }
+    .nav a.active::after {
+      content: "";
+      position: absolute;
+      bottom: 0; right: 0; width: 100%; height: 1px;
+      background: var(--text-main);
+    }
+
+    /* بخش ورود/ثبت‌نام */
+    .auth-split {
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 36px;
+      align-items: center;
+      padding: 16px 0;
+    }
+
+    .auth-intro h1 {
+      margin: 0 0 12px;
+      font-size: 30px;
+      font-weight: 900;
+    }
+
+    .auth-intro p {
+      margin: 0 0 22px;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.9;
+    }
+
+    .sync-pill {
+      display: inline-block;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .panel-box {
+      background: linear-gradient(160deg, #1d2025 0%, #14161a 100%);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      padding: 28px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 11px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: none;
+      margin-top: 0;
+    }
+
+    .tab-btn.active {
+      color: var(--text-main);
+      border-bottom-color: var(--text-main);
+    }
+
+    label {
+      display: block;
+      margin: 16px 0 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    input, select {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-main);
+      padding: 10px 4px;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.25s;
+    }
+
+    input::placeholder { color: #4d515a; }
+    input:focus, select:focus { border-bottom-color: var(--text-main); }
+
+    select option {
+      background: #14161a;
+      color: #f3f4f6;
     }
 
     button {
-      border: none; border-radius: 10px; padding: 11px 14px; font-size: 14px;
-      cursor: pointer; font-weight: bold; transition: opacity 0.2s; color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #141619;
+      color: var(--text-main);
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
     }
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { background: #0284c7; width: 100%; margin-top: 14px; }
-    .btn-stop { background: #dc2626; width: 100%; margin-top: 14px; }
-    .btn-add { background: #10b981; white-space: nowrap; }
-    .btn-del { background: #475569; white-space: nowrap; }
-    .btn-excel { background: #059669; }
-    .btn-refresh { background: #0284c7; }
-    .btn-logout { background: #dc2626; padding: 7px 12px; font-size: 12.5px; }
 
-    .tabs {
-      display: flex; gap: 8px; margin-bottom: 18px; background: #0f172a;
-      padding: 6px; border-radius: 12px;
+    button:hover:not(:disabled) {
+      background: #f3f4f6;
+      color: #111215;
+      border-color: #f3f4f6;
     }
-    .tab-btn {
-      flex: 1; background: transparent; color: #94a3b8; padding: 10px; font-size: 13.5px;
-    }
-    .tab-btn.active { background: #0284c7; color: #fff; }
 
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 20px;
+      background: #f3f4f6;
+      color: #111215;
+      border-color: #f3f4f6;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #ffffff;
+      color: #000;
+    }
+
+    .btn-stop {
+      width: 100%;
+      margin-top: 20px;
+      background: rgba(239, 68, 68, 0.14);
+      color: #fecaca;
+      border-color: rgba(254, 202, 202, 0.35);
+    }
+    .btn-stop:hover:not(:disabled) {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+
+    .btn-add, .btn-del {
+      white-space: nowrap;
+      padding: 9px 16px;
+      font-size: 12px;
+      box-shadow: none;
+    }
+    .btn-del { color: var(--text-muted); border-color: var(--border); }
+
+    .btn-logout {
+      padding: 7px 14px;
+      font-size: 11.5px;
+      background: transparent;
+      border-color: rgba(254, 202, 202, 0.25);
+      color: #fecaca;
+      box-shadow: none;
+    }
+
+    .btn-mini {
+      flex: 1;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: none;
+    }
+
+    .row { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 190px; }
+    .row-nowrap { display: flex; gap: 10px; align-items: flex-end; margin-top: 10px; }
+
+    .date-inputs { display: flex; gap: 8px; align-items: center; }
+    .date-inputs input { text-align: center; padding: 10px 4px; }
+    .date-inputs .slash { color: var(--text-dim); font-weight: bold; }
+    .date-quick { display: flex; gap: 8px; margin-top: 10px; }
+
+    /* داشبورد */
     .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 10px; padding-bottom: 14px; margin-bottom: 16px;
-      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
     }
-    .teacher-info { font-size: 14px; color: #e2e8f0; }
-    .teacher-info span { color: #38bdf8; font-weight: bold; }
+
+    .teacher-info { font-size: 14px; color: var(--text-muted); }
+    .teacher-info span { color: var(--text-main); font-weight: 800; }
 
     .msg {
-      margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
-      text-align: center; display: none;
+      margin-top: 14px;
+      padding: 11px 14px;
+      font-size: 12.5px;
+      text-align: center;
+      display: none;
+      border: 1px solid var(--border);
     }
-    .msg.err { display: block; background: #7f1d1d; color: #fee2e2; }
-    .msg.ok { display: block; background: #065f46; color: #d1fae5; }
-    .msg.info { display: block; background: #1e3a8a; color: #dbeafe; }
+    .msg.info { display: block; background: rgba(255, 255, 255, 0.04); color: #e5e7eb; }
+    .msg.ok { display: block; background: rgba(16, 185, 129, 0.1); color: #a7f3d0; border-color: rgba(167, 243, 208, 0.3); }
+    .msg.err { display: block; background: rgba(239, 68, 68, 0.1); color: #fecaca; border-color: rgba(254, 202, 202, 0.3); }
 
     .qr-panel {
-      display: none; margin-top: 20px; text-align: center;
-      background: #0f172a; padding: 20px; border-radius: 14px;
+      display: none;
+      margin-top: 24px;
+      text-align: center;
+      background: #111215;
+      border: 1px solid var(--border);
+      padding: 26px 22px;
     }
+
     .class-badge {
-      display: inline-block; background: #0369a1; padding: 6px 14px;
-      border-radius: 999px; font-size: 13.5px; margin-bottom: 14px;
+      display: inline-block;
+      border: 1px solid var(--border-strong);
+      padding: 6px 16px;
+      font-size: 12.5px;
+      color: var(--text-main);
+      margin-bottom: 18px;
     }
+
     #qrcode {
-      display: inline-block; background: #fff; padding: 14px; border-radius: 14px;
+      display: inline-block;
+      background: #ffffff;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
     }
-    #qrcode svg { width: 250px; height: 250px; display: block; }
-    .timer-text { margin-top: 12px; font-size: 13.5px; color: #cbd5e1; }
+    #qrcode svg { width: 245px; height: 245px; display: block; }
+
+    .timer-text { margin-top: 14px; font-size: 12.5px; color: var(--text-muted); }
     .progress-wrap {
-      width: 100%; max-width: 340px; height: 10px; background: #334155;
-      border-radius: 999px; overflow: hidden; margin: 8px auto 0;
+      width: 100%;
+      max-width: 320px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      margin: 10px auto 0;
+      overflow: hidden;
     }
-    .progress-bar { height: 100%; width: 100%; background: #38bdf8; transition: width 0.1s linear; }
+    .progress-bar { height: 100%; width: 100%; background: #f3f4f6; transition: width 0.1s linear; }
 
     .live-box {
-      margin-top: 20px; text-align: right; border-top: 1px solid #334155; padding-top: 16px;
-    }
-    .live-header {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
-    }
-    .count-pill {
-      background: #065f46; color: #d1fae5; padding: 5px 12px;
-      border-radius: 999px; font-size: 13px; font-weight: bold;
+      margin-top: 26px;
+      text-align: right;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
     }
 
-    .table-wrap { overflow-x: auto; margin-top: 12px; border-radius: 10px; border: 1px solid #334155; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; }
-    th, td { padding: 10px 8px; border-bottom: 1px solid #334155; white-space: nowrap; }
-    th { background: #0f172a; color: #38bdf8; }
+    .live-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .count-pill {
+      font-size: 12.5px;
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      padding: 5px 14px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      background: #131518;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #191b1f; color: var(--text-muted); font-weight: 700; font-size: 11.5px; }
     tr:last-child td { border-bottom: none; }
-    .empty-row { color: #94a3b8; padding: 18px; }
+    .empty-row { color: var(--text-dim); padding: 22px; }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .page-index {
+      font-family: monospace;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 780px) {
+      .stage { padding: 22px 16px; }
+      .auth-split { grid-template-columns: 1fr; gap: 22px; }
+      .panel-box { padding: 22px 18px; }
+      .auth-intro h1 { font-size: 24px; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
+  <main class="stage">
+    <header class="header">
+      <a href="asli.html" class="brand">
+        <span>حضـ</span>
+        <span>ـور</span>
+      </a>
+      <nav class="nav">
+        <a href="asli.html">صفحه اصلی</a>
+        <a href="index.html">دانشجو</a>
+        <a href="teacher.html" class="active">استاد</a>
+      </nav>
+    </header>
 
-    <!-- کارت ورود و ثبت‌نام -->
-    <div id="authSection" class="card" style="max-width:450px; margin: 20px auto;">
-      <h1>پنل استاد | حضور و غیاب هوشمند</h1>
-      <div id="syncStatusAuth" class="sub">در حال همگام‌سازی ساعت با سرور...</div>
-
-      <div class="tabs">
-        <button class="tab-btn active" id="tabLoginBtn">ورود به حساب</button>
-        <button class="tab-btn" id="tabRegisterBtn">ساخت حساب استاد</button>
+    <!-- بخش ورود و ثبت‌نام -->
+    <section id="authSection" class="auth-split">
+      <div class="auth-intro">
+        <h1>پنل مدیریت استاد</h1>
+        <p>با حساب اختصاصی خود وارد شوید تا کلاس‌ها، کدهای QR پویا و آرشیو حضور و غیاب دانشجویان شما کاملاً مجزا و ایمن نگهداری شود.</p>
+        <div id="syncStatusAuth" class="sync-pill">در حال همگام‌سازی ساعت با سرور...</div>
       </div>
 
-      <!-- فرم ورود -->
-      <div id="loginForm">
-        <label for="loginUsername">نام کاربری (انگلیسی):</label>
-        <input type="text" id="loginUsername" placeholder="مثلاً dr_ahmadi" dir="ltr" />
+      <div class="panel-box">
+        <div class="tabs">
+          <button class="tab-btn active" id="tabLoginBtn">ورود به حساب</button>
+          <button class="tab-btn" id="tabRegisterBtn">ساخت حساب استاد</button>
+        </div>
 
-        <label for="loginPassword">رمز عبور:</label>
-        <input type="password" id="loginPassword" placeholder="رمز عبور خود را وارد کنید" dir="ltr" />
+        <div id="loginForm">
+          <label for="loginUsername">نام کاربری (انگلیسی)</label>
+          <input type="text" id="loginUsername" placeholder="مثلاً dr_ahmadi" dir="ltr" style="text-align:right;" />
 
-        <button class="btn-primary" id="loginSubmitBtn">ورود به پنل استاد</button>
+          <label for="loginPassword">رمز عبور</label>
+          <input type="password" id="loginPassword" placeholder="رمز عبور خود را وارد کنید" dir="ltr" style="text-align:right;" />
+
+          <button class="btn-primary" id="loginSubmitBtn">ورود به پنل استاد ←</button>
+        </div>
+
+        <div id="registerForm" style="display:none;">
+          <label for="regFullName">نام و نام خانوادگی استاد</label>
+          <input type="text" id="regFullName" placeholder="مثلاً دکتر محمد رضایی" />
+
+          <label for="regUsername">نام کاربری دلخواه (حروف و عدد انگلیسی)</label>
+          <input type="text" id="regUsername" placeholder="مثلاً dr_rezaei" dir="ltr" style="text-align:right;" />
+
+          <label for="regPassword">رمز عبور (حداقل ۴ کاراکتر)</label>
+          <input type="password" id="regPassword" placeholder="رمز عبور دلخواه" dir="ltr" style="text-align:right;" />
+
+          <button class="btn-primary" id="registerSubmitBtn">ایجاد حساب کاربری ←</button>
+        </div>
+
+        <div id="authMsg" class="msg"></div>
       </div>
+    </section>
 
-      <!-- فرم ثبت‌نام -->
-      <div id="registerForm" style="display:none;">
-        <label for="regFullName">نام و نام خانوادگی استاد:</label>
-        <input type="text" id="regFullName" placeholder="مثلاً دکتر محمد رضایی" />
-
-        <label for="regUsername">نام کاربری دلخواه (فقط حروف و عدد انگلیسی):</label>
-        <input type="text" id="regUsername" placeholder="مثلاً dr_rezaei" dir="ltr" />
-
-        <label for="regPassword">رمز عبور (حداقل ۴ کاراکتر):</label>
-        <input type="password" id="regPassword" placeholder="رمز عبور دلخواه" dir="ltr" />
-
-        <button class="btn-primary" id="registerSubmitBtn" style="background:#10b981;">ایجاد حساب کاربری</button>
-      </div>
-
-      <div id="authMsg" class="msg"></div>
-    </div>
-
-    <!-- داشبورد استاد پس از ورود -->
-    <div id="dashboardSection" style="display:none;">
-      <div class="card">
+    <!-- داشبورد پس از ورود -->
+    <section id="dashboardSection" style="display:none;">
+      <div class="panel-box">
         <div class="topbar">
           <div class="teacher-info">
-            خوش آمدید، <span id="teacherNameLabel"></span>
-            <div style="font-size:11.5px; color:#94a3b8; margin-top:4px;">
-              تاریخ امروز: <strong id="todayShamsiLabel" style="color:#cbd5e1;">--</strong> |
+            استاد <span id="teacherNameLabel"></span>
+            <div style="font-size:11.5px; color:var(--text-dim); margin-top:4px;">
+              تاریخ امروز: <strong id="todayShamsiLabel" style="color:var(--text-muted);">--</strong> ·
               <span id="syncStatusDash">در حال بررسی ساعت...</span>
             </div>
           </div>
@@ -187,9 +463,9 @@
           <button class="tab-btn" id="navListTab">آرشیو و لیست حضور و غیاب</button>
         </div>
 
-        <!-- تب ۱: برگزاری کلاس و لیست زنده -->
+        <!-- تب ۱: برگزاری کلاس -->
         <div id="qrView">
-          <label for="classSelect">انتخاب کلاس جاری:</label>
+          <label for="classSelect" style="margin-top:0;">انتخاب کلاس جاری</label>
           <div class="row-nowrap" style="margin-top:0;">
             <select id="classSelect"></select>
             <button class="btn-del" id="deleteClassBtn">حذف</button>
@@ -197,7 +473,7 @@
 
           <div class="row-nowrap">
             <input type="text" id="newClassInput" placeholder="افزودن نام کلاس جدید (مثلاً: طراحی وب - گروه ۲)" />
-            <button class="btn-add" id="addClassBtn">افزودن</button>
+            <button class="btn-add" id="addClassBtn">افزودن +</button>
           </div>
 
           <button class="btn-primary" id="toggleBtn">شروع حضور و غیاب</button>
@@ -206,16 +482,15 @@
           <div class="qr-panel" id="qrPanel">
             <div class="class-badge" id="activeClassLabel"></div><br />
             <div id="qrcode"></div>
-            <div class="timer-text">تغییر خودکار کد تا <strong id="secondsLeft">15</strong> ثانیه دیگر</div>
+            <div class="timer-text">بروزرسانی خودکار کد تا <strong id="secondsLeft" style="color:#fff;">15</strong> ثانیه دیگر</div>
             <div class="progress-wrap">
               <div class="progress-bar" id="progressBar"></div>
             </div>
 
-            <!-- نمایش زنده حاضران همین جلسه زیر QR -->
             <div class="live-box">
               <div class="live-header">
                 <span class="count-pill" id="liveCountBadge">حاضران این جلسه: 0 نفر</span>
-                <button class="btn-refresh" id="refreshLiveBtn" style="padding:6px 12px; font-size:12px;">بروزرسانی الان</button>
+                <button id="refreshLiveBtn" style="padding:6px 14px; font-size:11.5px; box-shadow:none;">بروزرسانی الان</button>
               </div>
               <div class="table-wrap">
                 <table>
@@ -237,39 +512,38 @@
           </div>
         </div>
 
-        <!-- تب ۲: آرشیو و لیست حضور و غیاب + اکسل -->
+        <!-- تب ۲: آرشیو و لیست حضور و غیاب -->
         <div id="listView" style="display:none;">
-          <h2>مشاهده و دانلود لیست حضور و غیاب</h2>
-          <div class="row">
+          <div class="row" style="margin-top:0;">
             <div>
-              <label for="filterClass">فیلتر بر اساس کلاس:</label>
+              <label for="filterClass" style="margin-top:0;">فیلتر بر اساس کلاس</label>
               <select id="filterClass"></select>
             </div>
             <div>
-              <label>تاریخ شمسی دلخواه (روز / ماه / سال):</label>
+              <label style="margin-top:0;">تاریخ شمسی دلخواه (روز / ماه / سال)</label>
               <div class="date-inputs">
-                <input type="text" id="filterDay" inputmode="numeric" maxlength="2" placeholder="روز (16)" />
+                <input type="text" id="filterDay" inputmode="numeric" maxlength="2" placeholder="روز" />
                 <span class="slash">/</span>
-                <input type="text" id="filterMonth" inputmode="numeric" maxlength="2" placeholder="ماه (09)" />
+                <input type="text" id="filterMonth" inputmode="numeric" maxlength="2" placeholder="ماه" />
                 <span class="slash">/</span>
-                <input type="text" id="filterYear" inputmode="numeric" maxlength="4" placeholder="سال (1405)" />
+                <input type="text" id="filterYear" inputmode="numeric" maxlength="4" placeholder="سال" />
               </div>
               <div class="date-quick">
                 <button type="button" class="btn-mini" id="btnTodayDate">تاریخ امروز</button>
-                <button type="button" class="btn-mini" id="btnClearDate">همه تاریخ‌ها (خالی کردن)</button>
+                <button type="button" class="btn-mini" id="btnClearDate">همه تاریخ‌ها</button>
               </div>
             </div>
           </div>
 
-          <div class="row" style="margin-top:14px;">
-            <button class="btn-refresh" id="loadArchiveBtn">نمایش / بروزرسانی لیست</button>
-            <button class="btn-excel" id="downloadExcelBtn">دانلود فایل اکسل (CSV)</button>
+          <div class="row" style="margin-top:20px;">
+            <button id="loadArchiveBtn" class="btn-primary" style="margin-top:0;">نمایش / بروزرسانی لیست</button>
+            <button id="downloadExcelBtn" style="margin-top:0;">دانلود فایل اکسل (CSV)</button>
           </div>
 
           <div id="archiveMsg" class="msg"></div>
 
-          <div style="margin-top:14px; font-size:13px; color:#cbd5e1;">
-            تعداد رکوردهای یافت‌شده: <strong id="archiveCount" style="color:#38bdf8;">0</strong> نفر
+          <div style="margin-top:18px; font-size:12.5px; color:var(--text-muted);">
+            تعداد رکوردهای یافت‌شده: <strong id="archiveCount" style="color:var(--text-main);">0</strong> نفر
           </div>
 
           <div class="table-wrap">
@@ -291,17 +565,20 @@
             </table>
           </div>
         </div>
-
       </div>
-    </div>
-  </div>
+    </section>
+
+    <footer class="footer">
+      <div class="page-index">.03</div>
+      <div>TEACHER DASHBOARD · SECURE ARCHIVE</div>
+    </footer>
+  </main>
 
   <script>
     // لینک Web App گرفته‌شده از Google Apps Script را اینجا قرار دهید:
     const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZV_3fvWxGNnZrjkTNjGBejrPy62q4Ah14TC0u59IvE6ls0EEDnbUeRXT-y41yHoNy/exec";
     const REFRESH_MS = 15000;
 
-    // المان‌های ورود/ثبت‌نام
     const authSection = document.getElementById("authSection");
     const dashboardSection = document.getElementById("dashboardSection");
     const tabLoginBtn = document.getElementById("tabLoginBtn");
@@ -313,7 +590,6 @@
     const syncStatusDash = document.getElementById("syncStatusDash");
     const todayShamsiLabel = document.getElementById("todayShamsiLabel");
 
-    // المان‌های داشبورد
     const teacherNameLabel = document.getElementById("teacherNameLabel");
     const logoutBtn = document.getElementById("logoutBtn");
     const navQrTab = document.getElementById("navQrTab");
@@ -321,7 +597,6 @@
     const qrView = document.getElementById("qrView");
     const listView = document.getElementById("listView");
 
-    // المان‌های QR و لیست زنده
     const classSelect = document.getElementById("classSelect");
     const newClassInput = document.getElementById("newClassInput");
     const addClassBtn = document.getElementById("addClassBtn");
@@ -337,7 +612,6 @@
     const refreshLiveBtn = document.getElementById("refreshLiveBtn");
     const liveTableBody = document.getElementById("liveTableBody");
 
-    // المان‌های آرشیو (تاریخ دستی)
     const filterClass = document.getElementById("filterClass");
     const filterYear = document.getElementById("filterYear");
     const filterMonth = document.getElementById("filterMonth");
@@ -384,13 +658,10 @@
       const m = toEnglishDigits(filterMonth.value.trim());
       const d = toEnglishDigits(filterDay.value.trim());
 
-      // اگر هر سه خالی باشند یعنی همه تاریخ‌ها
-      if (!y && !m && !d) {
-        return { ok: true, value: "ALL" };
-      }
+      if (!y && !m && !d) return { ok: true, value: "ALL" };
 
       if (!y || !m || !d) {
-        return { ok: false, error: "لطفاً هر سه فیلد روز، ماه و سال را کامل وارد کنید (یا برای دیدن همه تاریخ‌ها هر سه را خالی بگذارید)." };
+        return { ok: false, error: "لطفاً هر سه فیلد روز، ماه و سال را کامل وارد کنید (یا برای دیدن همه تاریخ‌ها خالی بگذارید)." };
       }
 
       if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(m) || !/^\d{1,2}$/.test(d)) {
@@ -431,8 +702,8 @@
 
     async function syncServerTime() {
       if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("YOUR_DEPLOY_ID")) {
-        syncStatusAuth.textContent = "⚠️ لینک گوگل‌شیت تنظیم نشده است.";
-        syncStatusDash.textContent = "⚠️ لینک تنظیم نشده";
+        syncStatusAuth.textContent = "لینک گوگل‌شیت تنظیم نشده است";
+        syncStatusDash.textContent = "لینک تنظیم نشده";
         return;
       }
       try {
@@ -446,16 +717,14 @@
           todayShamsi = data.shamsiDate || "";
           todayShamsiLabel.textContent = todayShamsi || "--";
           const diffSec = Math.round(timeOffsetMs / 1000);
-          syncStatusAuth.textContent = "✅ ساعت با سرور همگام شد (امروز: " + todayShamsi + ")";
-          syncStatusAuth.style.color = "#34d399";
-          syncStatusDash.textContent = "ساعت همگام (اختلاف " + diffSec + " ثانیه)";
-          syncStatusDash.style.color = "#34d399";
+          syncStatusAuth.textContent = "✓ ساعت همگام شد · امروز " + todayShamsi;
+          syncStatusAuth.style.color = "#a7f3d0";
+          syncStatusDash.textContent = "ساعت همگام (" + diffSec + " ثانیه)";
+          syncStatusDash.style.color = "#a7f3d0";
         }
       } catch {
-        syncStatusAuth.textContent = "⚠️ خطا در همگام‌سازی ساعت با سرور";
-        syncStatusAuth.style.color = "#fbbf24";
-        syncStatusDash.textContent = "⚠️ عدم همگام‌سازی ساعت";
-        syncStatusDash.style.color = "#fbbf24";
+        syncStatusAuth.textContent = "خطا در همگام‌سازی ساعت با سرور";
+        syncStatusDash.textContent = "عدم همگام‌سازی ساعت";
       }
     }
 
@@ -490,11 +759,8 @@
 
       try {
         const res = await apiPost({ action: "registerTeacher", fullName, username, password });
-        if (res.ok) {
-          enterDashboard(res.teacher);
-        } else {
-          showMsg(authMsg, "err", res.message);
-        }
+        if (res.ok) enterDashboard(res.teacher);
+        else showMsg(authMsg, "err", res.message);
       } catch {
         showMsg(authMsg, "err", "خطا در ارتباط با سرور گوگل‌شیت.");
       } finally {
@@ -516,11 +782,8 @@
 
       try {
         const res = await apiPost({ action: "loginTeacher", username, password });
-        if (res.ok) {
-          enterDashboard(res.teacher);
-        } else {
-          showMsg(authMsg, "err", res.message);
-        }
+        if (res.ok) enterDashboard(res.teacher);
+        else showMsg(authMsg, "err", res.message);
       } catch {
         showMsg(authMsg, "err", "خطا در ارتباط با سرور گوگل‌شیت.");
       } finally {
@@ -546,7 +809,7 @@
       currentTeacher = null;
       localStorage.removeItem("teacher_session");
       dashboardSection.style.display = "none";
-      authSection.style.display = "block";
+      authSection.style.display = "grid";
     });
 
     navQrTab.addEventListener("click", () => {
@@ -634,7 +897,7 @@
         toggleBtn.textContent = "توقف حضور و غیاب";
         toggleBtn.className = "btn-stop";
         qrPanel.style.display = "block";
-        activeClassLabel.textContent = "کلاس: " + classSelect.value + (todayShamsi ? " | تاریخ: " + todayShamsi : "");
+        activeClassLabel.textContent = "کلاس: " + classSelect.value + (todayShamsi ? " · تاریخ: " + todayShamsi : "");
         tick();
         timerInterval = setInterval(tick, 100);
         fetchLiveAttendance();
@@ -671,7 +934,7 @@
 
     function generateQR(className, bucket) {
       if (typeof qrcode === "undefined") {
-        qrContainer.innerHTML = '<div style="color:#dc2626;padding:14px;font-size:13px;">کتابخانه QR بارگذاری نشد.</div>';
+        qrContainer.innerHTML = '<div style="color:#111;padding:14px;font-size:12px;">کتابخانه QR بارگذاری نشد.</div>';
         return;
       }
       qrcode.stringToBytes = s => Array.from(new TextEncoder().encode(s));
@@ -770,9 +1033,7 @@
           shamsiDate: selectedDate
         });
 
-        if (!res.ok) {
-          return showMsg(archiveMsg, "err", res.message);
-        }
+        if (!res.ok) return showMsg(archiveMsg, "err", res.message);
 
         hideMsg(archiveMsg);
 
