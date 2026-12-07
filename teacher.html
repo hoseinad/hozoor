@@ -37,7 +37,7 @@
 
     .stage {
       width: 100%;
-      max-width: 980px;
+      max-width: 1020px;
       background:
         radial-gradient(circle at 80% 10%, rgba(255, 255, 255, 0.04) 0%, transparent 42%),
         linear-gradient(160deg, #1b1d21 0%, #111215 100%);
@@ -90,7 +90,6 @@
       background: var(--text-main);
     }
 
-    /* بخش ورود/ثبت‌نام */
     .auth-split {
       display: grid;
       grid-template-columns: 0.9fr 1.1fr;
@@ -177,10 +176,7 @@
     input::placeholder { color: #4d515a; }
     input:focus, select:focus { border-bottom-color: var(--text-main); }
 
-    select option {
-      background: #14161a;
-      color: #f3f4f6;
-    }
+    select option { background: #14161a; color: #f3f4f6; }
 
     button {
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -209,10 +205,7 @@
       color: #111215;
       border-color: #f3f4f6;
     }
-    .btn-primary:hover:not(:disabled) {
-      background: #ffffff;
-      color: #000;
-    }
+    .btn-primary:hover:not(:disabled) { background: #ffffff; color: #000; }
 
     .btn-stop {
       width: 100%;
@@ -264,7 +257,6 @@
     .date-inputs .slash { color: var(--text-dim); font-weight: bold; }
     .date-quick { display: flex; gap: 8px; margin-top: 10px; }
 
-    /* داشبورد */
     .topbar {
       display: flex;
       align-items: center;
@@ -344,11 +336,22 @@
       margin-bottom: 12px;
     }
 
+    .badges-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
     .count-pill {
       font-size: 12.5px;
       color: var(--text-main);
       border: 1px solid var(--border-strong);
       padding: 5px 14px;
+    }
+
+    .suspect-pill {
+      font-size: 12px;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      padding: 5px 12px;
+      display: none;
     }
 
     .table-wrap {
@@ -362,6 +365,16 @@
     th, td { padding: 11px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th { background: #191b1f; color: var(--text-muted); font-weight: 700; font-size: 11.5px; }
     tr:last-child td { border-bottom: none; }
+    tr.row-suspect { background: rgba(245, 158, 11, 0.08); }
+    .flag-ok { color: #86efac; font-size: 11.5px; }
+    .flag-warn {
+      display: inline-block;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      padding: 3px 9px;
+      font-size: 11px;
+    }
     .empty-row { color: var(--text-dim); padding: 22px; }
 
     .footer {
@@ -489,7 +502,10 @@
 
             <div class="live-box">
               <div class="live-header">
-                <span class="count-pill" id="liveCountBadge">حاضران این جلسه: 0 نفر</span>
+                <div class="badges-wrap">
+                  <span class="count-pill" id="liveCountBadge">حاضران این جلسه: 0 نفر</span>
+                  <span class="suspect-pill" id="liveSuspectBadge">⚠️ مشکوک: 0</span>
+                </div>
                 <button id="refreshLiveBtn" style="padding:6px 14px; font-size:11.5px; box-shadow:none;">بروزرسانی الان</button>
               </div>
               <div class="table-wrap">
@@ -500,7 +516,7 @@
                       <th>شماره دانشجویی</th>
                       <th>نام خانوادگی</th>
                       <th>ساعت ثبت</th>
-                      <th>احراز هویت</th>
+                      <th>وضعیت امنیتی</th>
                     </tr>
                   </thead>
                   <tbody id="liveTableBody">
@@ -542,8 +558,11 @@
 
           <div id="archiveMsg" class="msg"></div>
 
-          <div style="margin-top:18px; font-size:12.5px; color:var(--text-muted);">
-            تعداد رکوردهای یافت‌شده: <strong id="archiveCount" style="color:var(--text-main);">0</strong> نفر
+          <div class="badges-wrap" style="margin-top:18px;">
+            <span style="font-size:12.5px; color:var(--text-muted);">
+              تعداد رکوردها: <strong id="archiveCount" style="color:var(--text-main);">0</strong> نفر
+            </span>
+            <span class="suspect-pill" id="archiveSuspectBadge">⚠️ مشکوک: 0</span>
           </div>
 
           <div class="table-wrap">
@@ -556,11 +575,12 @@
                   <th>نام کلاس</th>
                   <th>شماره دانشجویی</th>
                   <th>نام خانوادگی</th>
+                  <th>وضعیت امنیتی</th>
                   <th>احراز هویت</th>
                 </tr>
               </thead>
               <tbody id="archiveTableBody">
-                <tr><td colspan="7" class="empty-row">برای مشاهده لیست روی «نمایش / بروزرسانی لیست» بزنید.</td></tr>
+                <tr><td colspan="8" class="empty-row">برای مشاهده لیست روی «نمایش / بروزرسانی لیست» بزنید.</td></tr>
               </tbody>
             </table>
           </div>
@@ -570,7 +590,7 @@
 
     <footer class="footer">
       <div class="page-index">.03</div>
-      <div>TEACHER DASHBOARD · SECURE ARCHIVE</div>
+      <div>TEACHER DASHBOARD · ANTI-CHEAT ENABLED</div>
     </footer>
   </main>
 
@@ -609,6 +629,7 @@
     const secondsLeftEl = document.getElementById("secondsLeft");
     const progressBar = document.getElementById("progressBar");
     const liveCountBadge = document.getElementById("liveCountBadge");
+    const liveSuspectBadge = document.getElementById("liveSuspectBadge");
     const refreshLiveBtn = document.getElementById("refreshLiveBtn");
     const liveTableBody = document.getElementById("liveTableBody");
 
@@ -622,6 +643,7 @@
     const downloadExcelBtn = document.getElementById("downloadExcelBtn");
     const archiveMsg = document.getElementById("archiveMsg");
     const archiveCount = document.getElementById("archiveCount");
+    const archiveSuspectBadge = document.getElementById("archiveSuspectBadge");
     const archiveTableBody = document.getElementById("archiveTableBody");
 
     let currentTeacher = null;
@@ -638,6 +660,18 @@
       return String(str || "")
         .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
         .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+    }
+
+    function isSuspicious(flag) {
+      return String(flag || "").includes("مشکوک");
+    }
+
+    function renderFlagCell(flag) {
+      const f = String(flag || "عادی");
+      if (isSuspicious(f)) {
+        return `<span class="flag-warn">${escapeHtml(f)}</span>`;
+      }
+      return `<span class="flag-ok">عادی</span>`;
     }
 
     function setDateInputs(shamsiStr) {
@@ -982,7 +1016,15 @@
         }
 
         const list = res.records || [];
+        const suspectCount = list.filter(r => isSuspicious(r.securityFlag)).length;
         liveCountBadge.textContent = "حاضران این جلسه: " + list.length + " نفر";
+
+        if (suspectCount > 0) {
+          liveSuspectBadge.style.display = "inline-block";
+          liveSuspectBadge.textContent = "⚠️ موارد مشکوک: " + suspectCount;
+        } else {
+          liveSuspectBadge.style.display = "none";
+        }
 
         if (list.length === 0) {
           liveTableBody.innerHTML = '<tr><td colspan="5" class="empty-row">هنوز دانشجویی در این جلسه اسکن نکرده است.</td></tr>';
@@ -992,12 +1034,12 @@
         liveTableBody.innerHTML = list
           .map(
             (r, idx) =>
-              `<tr>
+              `<tr class="${isSuspicious(r.securityFlag) ? "row-suspect" : ""}">
                 <td>${idx + 1}</td>
                 <td>${escapeHtml(r.studentId)}</td>
                 <td>${escapeHtml(r.lastName)}</td>
                 <td>${escapeHtml(r.time)}</td>
-                <td>${escapeHtml(r.authMethod)}</td>
+                <td>${renderFlagCell(r.securityFlag)}</td>
               </tr>`
           )
           .join("");
@@ -1055,21 +1097,30 @@
         currentArchiveRecords = res.records || [];
         archiveCount.textContent = currentArchiveRecords.length;
 
+        const suspectCount = currentArchiveRecords.filter(r => isSuspicious(r.securityFlag)).length;
+        if (suspectCount > 0) {
+          archiveSuspectBadge.style.display = "inline-block";
+          archiveSuspectBadge.textContent = "⚠️ موارد مشکوک: " + suspectCount;
+        } else {
+          archiveSuspectBadge.style.display = "none";
+        }
+
         if (currentArchiveRecords.length === 0) {
-          archiveTableBody.innerHTML = '<tr><td colspan="7" class="empty-row">موردی برای این کلاس و تاریخ پیدا نشد.</td></tr>';
+          archiveTableBody.innerHTML = '<tr><td colspan="8" class="empty-row">موردی برای این کلاس و تاریخ پیدا نشد.</td></tr>';
           return;
         }
 
         archiveTableBody.innerHTML = currentArchiveRecords
           .map(
             (r, idx) =>
-              `<tr>
+              `<tr class="${isSuspicious(r.securityFlag) ? "row-suspect" : ""}">
                 <td>${idx + 1}</td>
                 <td>${escapeHtml(r.shamsiDate)}</td>
                 <td>${escapeHtml(r.time)}</td>
                 <td>${escapeHtml(r.className)}</td>
                 <td>${escapeHtml(r.studentId)}</td>
                 <td>${escapeHtml(r.lastName)}</td>
+                <td>${renderFlagCell(r.securityFlag)}</td>
                 <td>${escapeHtml(r.authMethod)}</td>
               </tr>`
           )
@@ -1083,7 +1134,7 @@
       if (!currentArchiveRecords || currentArchiveRecords.length === 0) {
         return showMsg(archiveMsg, "err", "لیستی برای دانلود وجود ندارد.");
       }
-      const headers = ["ردیف", "تاریخ شمسی", "ساعت", "نام کلاس", "شماره دانشجویی", "نام خانوادگی", "روش احراز هویت"];
+      const headers = ["ردیف", "تاریخ شمسی", "ساعت", "نام کلاس", "شماره دانشجویی", "نام خانوادگی", "وضعیت امنیتی", "روش احراز هویت"];
       const rows = currentArchiveRecords.map((r, idx) => [
         idx + 1,
         r.shamsiDate,
@@ -1091,6 +1142,7 @@
         r.className,
         r.studentId,
         r.lastName,
+        r.securityFlag || "عادی",
         r.authMethod
       ]);
 
