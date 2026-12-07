@@ -67,7 +67,7 @@
     <label for="studentId">شماره دانشجویی:</label>
     <input type="text" id="studentId" inputmode="numeric" placeholder="مثلاً 401123456" style="letter-spacing:1px;" />
 
-    <button id="authBtn">۱. تایید هویت گوشی</button>
+    <button id="authBtn">۱. تایید هویت دانشجو</button>
     <button id="scanBtn" class="btn-scan" disabled>۲. باز کردن دوربین پشت و اسکن QR</button>
     <button id="stopBtn" class="btn-secondary" style="display:none;">بستن دوربین</button>
 
@@ -262,7 +262,7 @@
         verifiedDeviceId = auth.deviceId;
         verifiedAuthMethod = auth.authMethod;
 
-        authBtn.textContent = "✅ هویت گوشی تایید شد";
+        authBtn.textContent = "✅ هویت دانشجو تایید شد";
         authBtn.className = "btn-success";
         authBadge.textContent = "روش تایید دستگاه: " + auth.authMethod;
 
