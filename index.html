@@ -103,18 +103,22 @@
     let verifiedAuthMethod = null;
     let isSubmitting = false;
 
-    // بازیابی اطلاعات ذخیره‌شده
     const savedStudent = localStorage.getItem("student_id");
     const savedLastName = localStorage.getItem("student_last_name");
     if (savedStudent) studentIdInput.value = savedStudent;
     if (savedLastName) lastNameInput.value = savedLastName;
+
+    function toEnglishDigits(str) {
+      return String(str || "")
+        .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+        .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+    }
 
     function setStatus(type, msg) {
       statusEl.className = "status " + type;
       statusEl.textContent = msg;
     }
 
-    // --- IndexedDB برای حالت جایگزین ---
     function openDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open("UniAttendDB", 1);
@@ -166,7 +170,6 @@
       return arr.buffer;
     }
 
-    // --- احراز هویت WebAuthn با حالت جایگزین ---
     async function authenticateDevice(studentId) {
       let canUseWebAuthn = false;
       if (window.PublicKeyCredential && navigator.credentials) {
@@ -183,7 +186,7 @@
 
         try {
           if (!savedCredId) {
-            setStatus("info", "لطفاً با اثر انگشت، تشخیص چهره یا رمز گوشی هویت دستگاه را ثبت کنید...");
+            setStatus("info", "لطفاً با اثر انگشت، تشخیص چهره یا رمز گوشی هویت خود را تایید کنید...");
             const cred = await navigator.credentials.create({
               publicKey: {
                 challenge,
@@ -227,7 +230,6 @@
         }
       }
 
-      // حالت جایگزین برای گوشی‌های بدون اثر انگشت/قفل
       let fallbackId = (await dbGet("fallback_device_id")) || localStorage.getItem("fallback_device_id");
       if (!fallbackId) {
         const rand = crypto.getRandomValues(new Uint8Array(16));
@@ -239,17 +241,17 @@
       return { deviceId: fallbackId, authMethod: "جایگزین (بدون بیومتریک)" };
     }
 
-    // --- مرحله ۱: دکمه تایید هویت ---
     authBtn.addEventListener("click", async () => {
       const lname = lastNameInput.value.trim();
-      const sid = studentIdInput.value.trim();
+      const sid = toEnglishDigits(studentIdInput.value.trim());
+      studentIdInput.value = sid;
 
       if (lname.length < 2) {
         setStatus("err", "لطفاً نام خانوادگی خود را به‌درستی وارد کنید.");
         return;
       }
       if (!/^\d{5,15}$/.test(sid)) {
-        setStatus("err", "لطفاً شماره دانشجویی معتبر (فقط عدد انگلیسی) وارد کنید.");
+        setStatus("err", "لطفاً شماره دانشجویی معتبر (فقط عدد) وارد کنید.");
         return;
       }
 
@@ -269,21 +271,19 @@
         scanBtn.disabled = false;
         setStatus("ok", "هویت تایید شد. حالا روی دکمه سبز «باز کردن دوربین پشت» بزنید.");
       } catch (err) {
-        setStatus("err", err.message || "خطا در احراز هویت دستگاه.");
+        setStatus("err", err.message || "خطا در احراز هویت.");
         authBtn.disabled = false;
       }
     });
 
-    // --- مرحله ۲: باز کردن فقط دوربین پشت (بدون گالری و سلفی) ---
     async function openRearCamera() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("مرورگر اجازه دسترسی به دوربین را نمی‌دهد. مطمئن شوید لینک را در Chrome یا Safari باز کرده‌اید (نه داخل مرورگر تلگرام/ایتا).");
+        throw new Error("مرورگر اجازه دسترسی به دوربین را نمی‌دهد. لینک را در Chrome یا Safari باز کنید.");
       }
       if (typeof jsQR === "undefined") {
-        throw new Error("کتابخانه اسکن QR بارگذاری نشد. اتصال اینترنت را بررسی و صفحه را رفرش کنید.");
+        throw new Error("کتابخانه اسکن QR بارگذاری نشد. صفحه را رفرش کنید.");
       }
 
-      // اول دوربین پشت به‌صورت قطعی درخواست می‌شود
       try {
         videoStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { exact: "environment" } },
@@ -293,7 +293,6 @@
         if (firstErr.name === "NotAllowedError" || firstErr.name === "PermissionDeniedError") {
           throw firstErr;
         }
-        // اگر درایور گوشی با قید exact خطا داد، سراغ انتخاب دوربین پشت با ideal می‌رویم
         videoStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false
@@ -341,7 +340,6 @@
 
         if (code) {
           let decodedText = code.data;
-          // خواندن دقیق حروف فارسی UTF-8 از بایت‌های QR
           if (code.binaryData && code.binaryData.length > 0) {
             try {
               decodedText = new TextDecoder("utf-8").decode(new Uint8Array(code.binaryData));
@@ -361,17 +359,17 @@
       let qrData;
       try {
         qrData = JSON.parse(decodedText);
-        if (!qrData.c || !qrData.b || !qrData.t) throw new Error();
+        if (!qrData.u || !qrData.c || !qrData.b || !qrData.t) throw new Error();
       } catch {
         isSubmitting = false;
-        setStatus("err", "این QR Code متعلق به سیستم حضور و غیاب نیست. دوباره تلاش کنید.");
+        setStatus("err", "این QR Code متعلق به نسخه جدید سیستم حضور و غیاب نیست.");
         scanFrameId = requestAnimationFrame(scanLoop);
         return;
       }
 
       stopCamera();
       scanBtn.disabled = true;
-      setStatus("info", "کلاس «" + qrData.c + "» شناسایی شد. در حال ثبت در لیست استاد...");
+      setStatus("info", "کلاس «" + qrData.c + "» شناسایی شد. در حال ثبت حضور...");
 
       try {
         const res = await fetch(GOOGLE_SCRIPT_URL, {
@@ -379,7 +377,9 @@
           redirect: "follow",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
-            studentId: studentIdInput.value.trim(),
+            action: "markAttendance",
+            teacherUsername: qrData.u,
+            studentId: toEnglishDigits(studentIdInput.value.trim()),
             lastName: lastNameInput.value.trim(),
             className: qrData.c,
             bucket: qrData.b,
@@ -391,12 +391,12 @@
 
         const result = await res.json();
         if (result.ok) {
-          setStatus("ok", "✅ " + result.message + " (ساعت " + result.time + ")");
+          setStatus("ok", "✅ " + result.message + " (" + result.shamsiDate + " - ساعت " + result.time + ")");
         } else {
           setStatus("err", "❌ " + result.message);
         }
       } catch {
-        setStatus("err", "خطا در ارتباط با سرور گوگل‌شیت. اینترنت و لینک اسکریپت را بررسی کنید.");
+        setStatus("err", "خطا در ارتباط با سرور. اتصال اینترنت را بررسی کنید.");
       } finally {
         scanBtn.disabled = false;
         isSubmitting = false;
@@ -410,11 +410,11 @@
         stopCamera();
         let msg = err.message || String(err);
         if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
-          msg = "دسترسی به دوربین رد شده است. از تنظیمات مرورگر (آیکون قفل کنار آدرس سایت) اجازه Camera را روی Allow بگذارید.";
+          msg = "دسترسی به دوربین رد شده است. از تنظیمات مرورگر اجازه Camera را روی Allow بگذارید.";
         } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
           msg = "دوربین پشت روی این دستگاه پیدا نشد.";
         } else if (err.name === "NotReadableError") {
-          msg = "دوربین در حال استفاده توسط برنامه دیگری است. آن را ببندید و دوباره تلاش کنید.";
+          msg = "دوربین در حال استفاده توسط برنامه دیگری است.";
         }
         setStatus("err", msg);
       }
