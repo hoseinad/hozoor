@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>پنل استاد - حضور و غیاب هوشمند</title>
+  <title>پنل مدیریت استاد - حضور و غیاب هوشمند</title>
   <script
     src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
     onerror="var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';document.head.appendChild(s);"
@@ -12,169 +12,562 @@
     * { box-sizing: border-box; font-family: Tahoma, system-ui, sans-serif; }
     body {
       margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
-      display: flex; align-items: center; justify-content: center; padding: 20px;
+      display: flex; align-items: flex-start; justify-content: center; padding: 20px 14px;
     }
+    .container { width: 100%; max-width: 780px; }
     .card {
-      width: 100%; max-width: 520px; background: #1e293b;
-      border-radius: 18px; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+      background: #1e293b; border-radius: 18px; padding: 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4); margin-bottom: 18px;
     }
-    h1 { margin: 0 0 18px; font-size: 20px; text-align: center; color: #38bdf8; }
-    label { display: block; margin-bottom: 6px; font-size: 13px; color: #cbd5e1; }
-    select, input {
+    h1 { margin: 0 0 8px; font-size: 20px; text-align: center; color: #38bdf8; }
+    h2 { margin: 0 0 14px; font-size: 16px; color: #38bdf8; }
+    .sub { text-align: center; font-size: 12px; color: #94a3b8; margin-bottom: 16px; }
+    label { display: block; margin: 12px 0 6px; font-size: 13px; color: #cbd5e1; }
+    input, select {
       width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155;
       background: #0f172a; color: #fff; font-size: 14px; outline: none;
     }
-    .row { display: flex; gap: 8px; margin-top: 10px; }
+    input:focus, select:focus { border-color: #38bdf8; }
+    .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 130px; }
+    .row-nowrap { display: flex; gap: 8px; margin-top: 10px; }
     button {
       border: none; border-radius: 10px; padding: 11px 14px; font-size: 14px;
-      cursor: pointer; font-weight: bold; transition: opacity 0.2s;
+      cursor: pointer; font-weight: bold; transition: opacity 0.2s; color: #fff;
     }
     button:hover { opacity: 0.9; }
-    .btn-primary { background: #0284c7; color: #fff; width: 100%; margin-top: 14px; }
-    .btn-stop { background: #dc2626; color: #fff; width: 100%; margin-top: 14px; }
-    .btn-add { background: #10b981; color: #fff; white-space: nowrap; }
-    .btn-del { background: #475569; color: #fff; white-space: nowrap; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #0284c7; width: 100%; margin-top: 14px; }
+    .btn-stop { background: #dc2626; width: 100%; margin-top: 14px; }
+    .btn-add { background: #10b981; white-space: nowrap; }
+    .btn-del { background: #475569; white-space: nowrap; }
+    .btn-excel { background: #059669; }
+    .btn-refresh { background: #0284c7; }
+    .btn-logout { background: #dc2626; padding: 7px 12px; font-size: 12.5px; }
+
+    .tabs {
+      display: flex; gap: 8px; margin-bottom: 18px; background: #0f172a;
+      padding: 6px; border-radius: 12px;
+    }
+    .tab-btn {
+      flex: 1; background: transparent; color: #94a3b8; padding: 10px; font-size: 13.5px;
+    }
+    .tab-btn.active { background: #0284c7; color: #fff; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; padding-bottom: 14px; margin-bottom: 16px;
+      border-bottom: 1px solid #334155;
+    }
+    .teacher-info { font-size: 14px; color: #e2e8f0; }
+    .teacher-info span { color: #38bdf8; font-weight: bold; }
+
+    .msg {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+      text-align: center; display: none;
+    }
+    .msg.err { display: block; background: #7f1d1d; color: #fee2e2; }
+    .msg.ok { display: block; background: #065f46; color: #d1fae5; }
+    .msg.info { display: block; background: #1e3a8a; color: #dbeafe; }
+
     .qr-panel {
-      display: none; margin-top: 22px; text-align: center;
-      background: #0f172a; padding: 22px; border-radius: 14px;
+      display: none; margin-top: 20px; text-align: center;
+      background: #0f172a; padding: 20px; border-radius: 14px;
     }
     .class-badge {
       display: inline-block; background: #0369a1; padding: 6px 14px;
-      border-radius: 999px; font-size: 14px; margin-bottom: 16px;
+      border-radius: 999px; font-size: 13.5px; margin-bottom: 14px;
     }
     #qrcode {
       display: inline-block; background: #fff; padding: 14px; border-radius: 14px;
     }
-    #qrcode svg {
-      width: 260px; height: 260px; display: block;
-    }
-    .timer-text { margin-top: 14px; font-size: 14px; color: #cbd5e1; }
+    #qrcode svg { width: 250px; height: 250px; display: block; }
+    .timer-text { margin-top: 12px; font-size: 13.5px; color: #cbd5e1; }
     .progress-wrap {
-      width: 100%; height: 10px; background: #334155; border-radius: 999px;
-      overflow: hidden; margin-top: 8px;
+      width: 100%; max-width: 340px; height: 10px; background: #334155;
+      border-radius: 999px; overflow: hidden; margin: 8px auto 0;
     }
-    .progress-bar {
-      height: 100%; width: 100%; background: #38bdf8; transition: width 0.1s linear;
+    .progress-bar { height: 100%; width: 100%; background: #38bdf8; transition: width 0.1s linear; }
+
+    .live-box {
+      margin-top: 20px; text-align: right; border-top: 1px solid #334155; padding-top: 16px;
     }
-    .hint { font-size: 12px; color: #94a3b8; margin-top: 12px; }
+    .live-header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+    }
+    .count-pill {
+      background: #065f46; color: #d1fae5; padding: 5px 12px;
+      border-radius: 999px; font-size: 13px; font-weight: bold;
+    }
+
+    .table-wrap { overflow-x: auto; margin-top: 12px; border-radius: 10px; border: 1px solid #334155; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #334155; white-space: nowrap; }
+    th { background: #0f172a; color: #38bdf8; }
+    tr:last-child td { border-bottom: none; }
+    .empty-row { color: #94a3b8; padding: 18px; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>پنل استاد | حضور و غیاب QR پویا</h1>
+  <div class="container">
 
-    <label for="classSelect">انتخاب کلاس جاری:</label>
-    <div class="row" style="margin-top:0;">
-      <select id="classSelect"></select>
-      <button class="btn-del" id="deleteClassBtn" title="حذف کلاس انتخاب‌شده">حذف</button>
-    </div>
+    <!-- کارت ورود و ثبت‌نام -->
+    <div id="authSection" class="card" style="max-width:450px; margin: 20px auto;">
+      <h1>پنل استاد | حضور و غیاب هوشمند</h1>
+      <div id="syncStatusAuth" class="sub">در حال همگام‌سازی ساعت با سرور...</div>
 
-    <div class="row">
-      <input type="text" id="newClassInput" placeholder="افزودن نام کلاس جدید (مثلاً: طراحی وب - گروه ۲)" />
-      <button class="btn-add" id="addClassBtn">افزودن</button>
-    </div>
-
-    <button class="btn-primary" id="toggleBtn">شروع حضور و غیاب</button>
-
-    <div class="qr-panel" id="qrPanel">
-      <div class="class-badge" id="activeClassLabel"></div><br />
-      <div id="qrcode"></div>
-      <div class="timer-text">تغییر خودکار کد تا <strong id="secondsLeft">15</strong> ثانیه دیگر</div>
-      <div class="progress-wrap">
-        <div class="progress-bar" id="progressBar"></div>
+      <div class="tabs">
+        <button class="tab-btn active" id="tabLoginBtn">ورود به حساب</button>
+        <button class="tab-btn" id="tabRegisterBtn">ساخت حساب استاد</button>
       </div>
-      <div class="hint">لینک صفحه دانشجو را در گروه ارسال کنید تا این کد را اسکن کنند.</div>
+
+      <!-- فرم ورود -->
+      <div id="loginForm">
+        <label for="loginUsername">نام کاربری (انگلیسی):</label>
+        <input type="text" id="loginUsername" placeholder="مثلاً dr_ahmadi" dir="ltr" />
+
+        <label for="loginPassword">رمز عبور:</label>
+        <input type="password" id="loginPassword" placeholder="رمز عبور خود را وارد کنید" dir="ltr" />
+
+        <button class="btn-primary" id="loginSubmitBtn">ورود به پنل استاد</button>
+      </div>
+
+      <!-- فرم ثبت‌نام -->
+      <div id="registerForm" style="display:none;">
+        <label for="regFullName">نام و نام خانوادگی استاد:</label>
+        <input type="text" id="regFullName" placeholder="مثلاً دکتر محمد رضایی" />
+
+        <label for="regUsername">نام کاربری دلخواه (فقط حروف و عدد انگلیسی):</label>
+        <input type="text" id="regUsername" placeholder="مثلاً dr_rezaei" dir="ltr" />
+
+        <label for="regPassword">رمز عبور (حداقل ۴ کاراکتر):</label>
+        <input type="password" id="regPassword" placeholder="رمز عبور دلخواه" dir="ltr" />
+
+        <button class="btn-primary" id="registerSubmitBtn" style="background:#10b981;">ایجاد حساب کاربری</button>
+      </div>
+
+      <div id="authMsg" class="msg"></div>
+    </div>
+
+    <!-- داشبورد استاد پس از ورود -->
+    <div id="dashboardSection" style="display:none;">
+      <div class="card">
+        <div class="topbar">
+          <div class="teacher-info">
+            خوش آمدید، <span id="teacherNameLabel"></span>
+            <div style="font-size:11.5px; color:#94a3b8; margin-top:4px;">
+              تاریخ امروز: <strong id="todayShamsiLabel" style="color:#cbd5e1;">--</strong> |
+              <span id="syncStatusDash">در حال بررسی ساعت...</span>
+            </div>
+          </div>
+          <button class="btn-logout" id="logoutBtn">خروج از حساب</button>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" id="navQrTab">برگزاری کلاس (QR پویا)</button>
+          <button class="tab-btn" id="navListTab">آرشیو و لیست حضور و غیاب</button>
+        </div>
+
+        <!-- تب ۱: برگزاری کلاس و لیست زنده -->
+        <div id="qrView">
+          <label for="classSelect">انتخاب کلاس جاری:</label>
+          <div class="row-nowrap" style="margin-top:0;">
+            <select id="classSelect"></select>
+            <button class="btn-del" id="deleteClassBtn">حذف</button>
+          </div>
+
+          <div class="row-nowrap">
+            <input type="text" id="newClassInput" placeholder="افزودن نام کلاس جدید (مثلاً: طراحی وب - گروه ۲)" />
+            <button class="btn-add" id="addClassBtn">افزودن</button>
+          </div>
+
+          <button class="btn-primary" id="toggleBtn">شروع حضور و غیاب</button>
+          <div id="dashMsg" class="msg"></div>
+
+          <div class="qr-panel" id="qrPanel">
+            <div class="class-badge" id="activeClassLabel"></div><br />
+            <div id="qrcode"></div>
+            <div class="timer-text">تغییر خودکار کد تا <strong id="secondsLeft">15</strong> ثانیه دیگر</div>
+            <div class="progress-wrap">
+              <div class="progress-bar" id="progressBar"></div>
+            </div>
+
+            <!-- نمایش زنده حاضران همین جلسه زیر QR -->
+            <div class="live-box">
+              <div class="live-header">
+                <span class="count-pill" id="liveCountBadge">حاضران این جلسه: 0 نفر</span>
+                <button class="btn-refresh" id="refreshLiveBtn" style="padding:6px 12px; font-size:12px;">بروزرسانی الان</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>شماره دانشجویی</th>
+                      <th>نام خانوادگی</th>
+                      <th>ساعت ثبت</th>
+                      <th>احراز هویت</th>
+                    </tr>
+                  </thead>
+                  <tbody id="liveTableBody">
+                    <tr><td colspan="5" class="empty-row">هنوز دانشجویی در این جلسه اسکن نکرده است.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- تب ۲: آرشیو و لیست حضور و غیاب + اکسل -->
+        <div id="listView" style="display:none;">
+          <h2>مشاهده و دانلود لیست حضور و غیاب</h2>
+          <div class="row">
+            <div>
+              <label for="filterClass">فیلتر بر اساس کلاس:</label>
+              <select id="filterClass"></select>
+            </div>
+            <div>
+              <label for="filterDate">فیلتر بر اساس تاریخ شمسی:</label>
+              <select id="filterDate"></select>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:14px;">
+            <button class="btn-refresh" id="loadArchiveBtn">نمایش / بروزرسانی لیست</button>
+            <button class="btn-excel" id="downloadExcelBtn">دانلود فایل اکسل (CSV)</button>
+          </div>
+
+          <div id="archiveMsg" class="msg"></div>
+
+          <div style="margin-top:14px; font-size:13px; color:#cbd5e1;">
+            تعداد رکوردهای یافت‌شده: <strong id="archiveCount" style="color:#38bdf8;">0</strong> نفر
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>تاریخ شمسی</th>
+                  <th>ساعت</th>
+                  <th>نام کلاس</th>
+                  <th>شماره دانشجویی</th>
+                  <th>نام خانوادگی</th>
+                  <th>احراز هویت</th>
+                </tr>
+              </thead>
+              <tbody id="archiveTableBody">
+                <tr><td colspan="7" class="empty-row">برای مشاهده لیست روی «نمایش / بروزرسانی لیست» بزنید.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
     </div>
   </div>
 
   <script>
-    // باید دقیقاً با SECRET_KEY در فایل Code.gs یکسان باشد
-    const SECRET_KEY = "UNI_ATTEND_2026_SECRET_KEY";
+    // لینک Web App گرفته‌شده از Google Apps Script را اینجا قرار دهید:
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZV_3fvWxGNnZrjkTNjGBejrPy62q4Ah14TC0u59IvE6ls0EEDnbUeRXT-y41yHoNy/exec";
     const REFRESH_MS = 15000;
 
-    const DEFAULT_CLASSES = [
-      "طراحی وب - گروه ۱",
-      "ساختمان داده",
-      "پایگاه داده",
-      "مهندسی نرم‌افزار"
-    ];
+    // المان‌های ورود/ثبت‌نام
+    const authSection = document.getElementById("authSection");
+    const dashboardSection = document.getElementById("dashboardSection");
+    const tabLoginBtn = document.getElementById("tabLoginBtn");
+    const tabRegisterBtn = document.getElementById("tabRegisterBtn");
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
+    const authMsg = document.getElementById("authMsg");
+    const syncStatusAuth = document.getElementById("syncStatusAuth");
+    const syncStatusDash = document.getElementById("syncStatusDash");
+    const todayShamsiLabel = document.getElementById("todayShamsiLabel");
 
+    // المان‌های داشبورد
+    const teacherNameLabel = document.getElementById("teacherNameLabel");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const navQrTab = document.getElementById("navQrTab");
+    const navListTab = document.getElementById("navListTab");
+    const qrView = document.getElementById("qrView");
+    const listView = document.getElementById("listView");
+
+    // المان‌های QR و لیست زنده
     const classSelect = document.getElementById("classSelect");
     const newClassInput = document.getElementById("newClassInput");
     const addClassBtn = document.getElementById("addClassBtn");
     const deleteClassBtn = document.getElementById("deleteClassBtn");
     const toggleBtn = document.getElementById("toggleBtn");
+    const dashMsg = document.getElementById("dashMsg");
     const qrPanel = document.getElementById("qrPanel");
     const activeClassLabel = document.getElementById("activeClassLabel");
     const qrContainer = document.getElementById("qrcode");
     const secondsLeftEl = document.getElementById("secondsLeft");
     const progressBar = document.getElementById("progressBar");
+    const liveCountBadge = document.getElementById("liveCountBadge");
+    const refreshLiveBtn = document.getElementById("refreshLiveBtn");
+    const liveTableBody = document.getElementById("liveTableBody");
 
-    let classes = JSON.parse(localStorage.getItem("teacher_classes") || "null") || DEFAULT_CLASSES;
+    // المان‌های آرشیو
+    const filterClass = document.getElementById("filterClass");
+    const filterDate = document.getElementById("filterDate");
+    const loadArchiveBtn = document.getElementById("loadArchiveBtn");
+    const downloadExcelBtn = document.getElementById("downloadExcelBtn");
+    const archiveMsg = document.getElementById("archiveMsg");
+    const archiveCount = document.getElementById("archiveCount");
+    const archiveTableBody = document.getElementById("archiveTableBody");
+
+    let currentTeacher = null;
+    let timeOffsetMs = 0;
+    let todayShamsi = "";
     let isRunning = false;
     let timerInterval = null;
+    let livePollInterval = null;
     let lastBucket = -1;
+    let currentArchiveRecords = [];
 
+    function showMsg(el, type, text) {
+      el.className = "msg " + type;
+      el.textContent = text;
+    }
+    function hideMsg(el) {
+      el.className = "msg";
+      el.textContent = "";
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    // همگام‌سازی ساعت و گرفتن تاریخ شمسی امروز از سرور گوگل
+    async function syncServerTime() {
+      if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("YOUR_DEPLOY_ID")) {
+        syncStatusAuth.textContent = "⚠️ لینک گوگل‌شیت تنظیم نشده است.";
+        syncStatusDash.textContent = "⚠️ لینک تنظیم نشده";
+        return;
+      }
+      try {
+        const t0 = Date.now();
+        const res = await fetch(GOOGLE_SCRIPT_URL, { method: "GET", redirect: "follow" });
+        const data = await res.json();
+        const t1 = Date.now();
+        if (data && typeof data.serverTime === "number") {
+          const rttHalf = (t1 - t0) / 2;
+          timeOffsetMs = (data.serverTime + rttHalf) - t1;
+          todayShamsi = data.shamsiDate || "";
+          todayShamsiLabel.textContent = todayShamsi || "--";
+          const diffSec = Math.round(timeOffsetMs / 1000);
+          syncStatusAuth.textContent = "✅ ساعت با سرور همگام شد (امروز: " + todayShamsi + ")";
+          syncStatusAuth.style.color = "#34d399";
+          syncStatusDash.textContent = "ساعت همگام (اختلاف " + diffSec + " ثانیه)";
+          syncStatusDash.style.color = "#34d399";
+        }
+      } catch {
+        syncStatusAuth.textContent = "⚠️ خطا در همگام‌سازی ساعت با سرور";
+        syncStatusAuth.style.color = "#fbbf24";
+        syncStatusDash.textContent = "⚠️ عدم همگام‌سازی ساعت";
+        syncStatusDash.style.color = "#fbbf24";
+      }
+    }
+
+    // --- سوییچ تب‌های ورود و ثبت‌نام ---
+    tabLoginBtn.addEventListener("click", () => {
+      tabLoginBtn.classList.add("active");
+      tabRegisterBtn.classList.remove("active");
+      loginForm.style.display = "block";
+      registerForm.style.display = "none";
+      hideMsg(authMsg);
+    });
+
+    tabRegisterBtn.addEventListener("click", () => {
+      tabRegisterBtn.classList.add("active");
+      tabLoginBtn.classList.remove("active");
+      registerForm.style.display = "block";
+      loginForm.style.display = "none";
+      hideMsg(authMsg);
+    });
+
+    // ثبت‌نام استاد
+    document.getElementById("registerSubmitBtn").addEventListener("click", async () => {
+      const fullName = document.getElementById("regFullName").value.trim();
+      const username = document.getElementById("regUsername").value.trim().toLowerCase();
+      const password = document.getElementById("regPassword").value;
+
+      if (!fullName || !username || !password) {
+        return showMsg(authMsg, "err", "لطفاً همه فیلدها را تکمیل کنید.");
+      }
+
+      const btn = document.getElementById("registerSubmitBtn");
+      btn.disabled = true;
+      showMsg(authMsg, "info", "در حال ایجاد حساب کاربری...");
+
+      try {
+        const res = await apiPost({ action: "registerTeacher", fullName, username, password });
+        if (res.ok) {
+          enterDashboard(res.teacher);
+        } else {
+          showMsg(authMsg, "err", res.message);
+        }
+      } catch {
+        showMsg(authMsg, "err", "خطا در ارتباط با سرور گوگل‌شیت.");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ورود استاد
+    document.getElementById("loginSubmitBtn").addEventListener("click", async () => {
+      const username = document.getElementById("loginUsername").value.trim().toLowerCase();
+      const password = document.getElementById("loginPassword").value;
+
+      if (!username || !password) {
+        return showMsg(authMsg, "err", "نام کاربری و رمز عبور را وارد کنید.");
+      }
+
+      const btn = document.getElementById("loginSubmitBtn");
+      btn.disabled = true;
+      showMsg(authMsg, "info", "در حال بررسی اطلاعات ورود...");
+
+      try {
+        const res = await apiPost({ action: "loginTeacher", username, password });
+        if (res.ok) {
+          enterDashboard(res.teacher);
+        } else {
+          showMsg(authMsg, "err", res.message);
+        }
+      } catch {
+        showMsg(authMsg, "err", "خطا در ارتباط با سرور گوگل‌شیت.");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function enterDashboard(teacher) {
+      currentTeacher = teacher;
+      if (!Array.isArray(currentTeacher.classes) || currentTeacher.classes.length === 0) {
+        currentTeacher.classes = ["طراحی وب - گروه ۱"];
+      }
+      localStorage.setItem("teacher_session", JSON.stringify(currentTeacher));
+      teacherNameLabel.textContent = currentTeacher.fullName + " (" + currentTeacher.username + ")";
+      authSection.style.display = "none";
+      dashboardSection.style.display = "block";
+      hideMsg(authMsg);
+      renderClasses();
+    }
+
+    logoutBtn.addEventListener("click", () => {
+      stopAttendance();
+      currentTeacher = null;
+      localStorage.removeItem("teacher_session");
+      dashboardSection.style.display = "none";
+      authSection.style.display = "block";
+    });
+
+    // --- سوییچ تب‌های داشبورد ---
+    navQrTab.addEventListener("click", () => {
+      navQrTab.classList.add("active");
+      navListTab.classList.remove("active");
+      qrView.style.display = "block";
+      listView.style.display = "none";
+    });
+
+    navListTab.addEventListener("click", () => {
+      navListTab.classList.add("active");
+      navQrTab.classList.remove("active");
+      qrView.style.display = "none";
+      listView.style.display = "block";
+      loadArchive(true);
+    });
+
+    // --- مدیریت کلاس‌های استاد (ذخیره در سرور) ---
     function renderClasses(selectedName) {
       classSelect.innerHTML = "";
-      classes.forEach(c => {
+      currentTeacher.classes.forEach(c => {
         const opt = document.createElement("option");
         opt.value = c;
         opt.textContent = c;
         classSelect.appendChild(opt);
       });
-      if (selectedName && classes.includes(selectedName)) {
+      if (selectedName && currentTeacher.classes.includes(selectedName)) {
         classSelect.value = selectedName;
       }
-      localStorage.setItem("teacher_classes", JSON.stringify(classes));
+      localStorage.setItem("teacher_session", JSON.stringify(currentTeacher));
     }
 
-    addClassBtn.addEventListener("click", () => {
+    async function syncClassesToServer() {
+      try {
+        await apiPost({
+          action: "saveClasses",
+          username: currentTeacher.username,
+          sessionToken: currentTeacher.sessionToken,
+          classes: currentTeacher.classes
+        });
+      } catch {}
+    }
+
+    addClassBtn.addEventListener("click", async () => {
       const name = newClassInput.value.trim();
       if (!name) return;
-      if (!classes.includes(name)) {
-        classes.push(name);
+      if (!currentTeacher.classes.includes(name)) {
+        currentTeacher.classes.push(name);
       }
       renderClasses(name);
       newClassInput.value = "";
+      await syncClassesToServer();
     });
 
-    deleteClassBtn.addEventListener("click", () => {
-      if (classes.length <= 1) {
-        alert("حداقل یک کلاس باید در لیست باقی بماند.");
-        return;
+    deleteClassBtn.addEventListener("click", async () => {
+      if (currentTeacher.classes.length <= 1) {
+        return showMsg(dashMsg, "err", "حداقل یک کلاس باید در لیست باقی بماند.");
       }
-      const current = classSelect.value;
-      classes = classes.filter(c => c !== current);
+      const cur = classSelect.value;
+      currentTeacher.classes = currentTeacher.classes.filter(c => c !== cur);
       renderClasses();
+      await syncClassesToServer();
     });
 
+    // --- برگزاری کلاس و QR پویا ---
     toggleBtn.addEventListener("click", () => {
       if (!isRunning) {
-        if (!classSelect.value) return alert("ابتدا یک کلاس انتخاب کنید.");
+        if (!classSelect.value) return showMsg(dashMsg, "err", "ابتدا یک کلاس انتخاب کنید.");
+        hideMsg(dashMsg);
         isRunning = true;
         lastBucket = -1;
         classSelect.disabled = true;
         toggleBtn.textContent = "توقف حضور و غیاب";
         toggleBtn.className = "btn-stop";
         qrPanel.style.display = "block";
-        activeClassLabel.textContent = "کلاس فعال: " + classSelect.value;
+        activeClassLabel.textContent = "کلاس: " + classSelect.value + (todayShamsi ? " | تاریخ: " + todayShamsi : "");
         tick();
         timerInterval = setInterval(tick, 100);
+        fetchLiveAttendance();
+        livePollInterval = setInterval(fetchLiveAttendance, 5000);
       } else {
-        isRunning = false;
-        clearInterval(timerInterval);
-        classSelect.disabled = false;
-        toggleBtn.textContent = "شروع حضور و غیاب";
-        toggleBtn.className = "btn-primary";
-        qrPanel.style.display = "none";
+        stopAttendance();
       }
     });
 
+    function stopAttendance() {
+      isRunning = false;
+      clearInterval(timerInterval);
+      clearInterval(livePollInterval);
+      classSelect.disabled = false;
+      toggleBtn.textContent = "شروع حضور و غیاب";
+      toggleBtn.className = "btn-primary";
+      qrPanel.style.display = "none";
+    }
+
     function tick() {
-      const now = Date.now();
+      const now = Date.now() + timeOffsetMs;
       const bucket = Math.floor(now / REFRESH_MS);
-      const elapsed = now % REFRESH_MS;
+      const elapsed = ((now % REFRESH_MS) + REFRESH_MS) % REFRESH_MS;
       const remainingMs = REFRESH_MS - elapsed;
 
       secondsLeftEl.textContent = Math.ceil(remainingMs / 1000);
@@ -188,30 +581,193 @@
 
     function generateQR(className, bucket) {
       if (typeof qrcode === "undefined") {
-        qrContainer.innerHTML =
-          '<div style="color:#dc2626;padding:16px;font-size:13px;">کتابخانه QR بارگذاری نشد. اتصال اینترنت را بررسی و صفحه را رفرش کنید.</div>';
+        qrContainer.innerHTML = '<div style="color:#dc2626;padding:14px;font-size:13px;">کتابخانه QR بارگذاری نشد.</div>';
         return;
       }
+      qrcode.stringToBytes = s => Array.from(new TextEncoder().encode(s));
+
+      const rawSign =
+        currentTeacher.teacherSecret +
+        "|" +
+        currentTeacher.username +
+        "|" +
+        bucket +
+        "|" +
+        encodeURIComponent(className);
+      const token = sha256(rawSign).slice(0, 16);
+
+      const payload = JSON.stringify({
+        u: currentTeacher.username,
+        c: className,
+        b: bucket,
+        t: token
+      });
+
+      const qr = qrcode(0, "M");
+      qr.addData(payload, "Byte");
+      qr.make();
+      qrContainer.innerHTML = qr.createSvgTag(8, 2);
+    }
+
+    // --- لیست زنده زیر QR ---
+    refreshLiveBtn.addEventListener("click", fetchLiveAttendance);
+
+    async function fetchLiveAttendance() {
+      if (!currentTeacher || !isRunning) return;
       try {
-        // پشتیبانی کامل از حروف فارسی (UTF-8)
-        qrcode.stringToBytes = function (s) {
-          return Array.from(new TextEncoder().encode(s));
-        };
+        const res = await apiPost({
+          action: "getAttendance",
+          username: currentTeacher.username,
+          sessionToken: currentTeacher.sessionToken,
+          className: classSelect.value,
+          shamsiDate: todayShamsi || "ALL"
+        });
+        if (!res.ok) return;
 
-        const token = sha256(SECRET_KEY + "|" + bucket + "|" + encodeURIComponent(className)).slice(0, 16);
-        const payload = JSON.stringify({ c: className, b: bucket, t: token });
+        if (res.todayShamsi && !todayShamsi) {
+          todayShamsi = res.todayShamsi;
+          todayShamsiLabel.textContent = todayShamsi;
+        }
 
-        const qr = qrcode(0, "M");
-        qr.addData(payload, "Byte");
-        qr.make();
-        qrContainer.innerHTML = qr.createSvgTag(8, 2);
-      } catch (e) {
-        qrContainer.innerHTML =
-          '<div style="color:#dc2626;padding:16px;font-size:13px;">خطا در ساخت QR: ' + e.message + "</div>";
+        const list = res.records || [];
+        liveCountBadge.textContent = "حاضران این جلسه: " + list.length + " نفر";
+
+        if (list.length === 0) {
+          liveTableBody.innerHTML = '<tr><td colspan="5" class="empty-row">هنوز دانشجویی در این جلسه اسکن نکرده است.</td></tr>';
+          return;
+        }
+
+        liveTableBody.innerHTML = list
+          .map(
+            (r, idx) =>
+              `<tr>
+                <td>${idx + 1}</td>
+                <td>${escapeHtml(r.studentId)}</td>
+                <td>${escapeHtml(r.lastName)}</td>
+                <td>${escapeHtml(r.time)}</td>
+                <td>${escapeHtml(r.authMethod)}</td>
+              </tr>`
+          )
+          .join("");
+      } catch {}
+    }
+
+    // --- آرشیو حضور و غیاب و خروجی اکسل ---
+    loadArchiveBtn.addEventListener("click", () => loadArchive(false));
+
+    async function loadArchive(isFirstLoad) {
+      if (!currentTeacher) return;
+      showMsg(archiveMsg, "info", "در حال دریافت لیست حضور و غیاب...");
+
+      const selectedClass = isFirstLoad ? "ALL" : (filterClass.value || "ALL");
+      const selectedDate = isFirstLoad ? (todayShamsi || "ALL") : (filterDate.value || "ALL");
+
+      try {
+        const res = await apiPost({
+          action: "getAttendance",
+          username: currentTeacher.username,
+          sessionToken: currentTeacher.sessionToken,
+          className: selectedClass,
+          shamsiDate: selectedDate
+        });
+
+        if (!res.ok) {
+          return showMsg(archiveMsg, "err", res.message);
+        }
+
+        hideMsg(archiveMsg);
+
+        // پر کردن لیست کشویی فیلتر کلاس
+        const allClasses = Array.from(new Set([...(currentTeacher.classes || []), ...(res.availableClasses || [])]));
+        filterClass.innerHTML = '<option value="ALL">همه کلاس‌ها</option>';
+        allClasses.forEach(c => {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c;
+          filterClass.appendChild(opt);
+        });
+        filterClass.value = allClasses.includes(selectedClass) ? selectedClass : "ALL";
+
+        // پر کردن لیست کشویی فیلتر تاریخ شمسی
+        const allDates = res.availableDates || [];
+        filterDate.innerHTML = '<option value="ALL">همه تاریخ‌ها</option>';
+        allDates.forEach(d => {
+          const opt = document.createElement("option");
+          opt.value = d;
+          opt.textContent = d;
+          filterDate.appendChild(opt);
+        });
+        filterDate.value = allDates.includes(selectedDate) ? selectedDate : "ALL";
+
+        currentArchiveRecords = res.records || [];
+        archiveCount.textContent = currentArchiveRecords.length;
+
+        if (currentArchiveRecords.length === 0) {
+          archiveTableBody.innerHTML = '<tr><td colspan="7" class="empty-row">موردی برای این فیلتر پیدا نشد.</td></tr>';
+          return;
+        }
+
+        archiveTableBody.innerHTML = currentArchiveRecords
+          .map(
+            (r, idx) =>
+              `<tr>
+                <td>${idx + 1}</td>
+                <td>${escapeHtml(r.shamsiDate)}</td>
+                <td>${escapeHtml(r.time)}</td>
+                <td>${escapeHtml(r.className)}</td>
+                <td>${escapeHtml(r.studentId)}</td>
+                <td>${escapeHtml(r.lastName)}</td>
+                <td>${escapeHtml(r.authMethod)}</td>
+              </tr>`
+          )
+          .join("");
+      } catch {
+        showMsg(archiveMsg, "err", "خطا در ارتباط با سرور هنگام دریافت لیست.");
       }
     }
 
-    // تابع SHA-256 هماهنگ با Google Apps Script
+    // دانلود خروجی اکسل (CSV با پشتیبانی کامل از فونت فارسی)
+    downloadExcelBtn.addEventListener("click", () => {
+      if (!currentArchiveRecords || currentArchiveRecords.length === 0) {
+        return showMsg(archiveMsg, "err", "لیستی برای دانلود وجود ندارد.");
+      }
+      const headers = ["ردیف", "تاریخ شمسی", "ساعت", "نام کلاس", "شماره دانشجویی", "نام خانوادگی", "روش احراز هویت"];
+      const rows = currentArchiveRecords.map((r, idx) => [
+        idx + 1,
+        r.shamsiDate,
+        r.time,
+        r.className,
+        r.studentId,
+        r.lastName,
+        r.authMethod
+      ]);
+
+      const csvContent =
+        "\uFEFF" +
+        [headers, ...rows]
+          .map(row => row.map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(","))
+          .join("\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const safeDate = (filterDate.value || "all").replace(/\//g, "-");
+      a.href = url;
+      a.download = `attendance_${currentTeacher.username}_${safeDate}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     function sha256(ascii) {
       function rightRotate(value, amount) {
         return (value >>> amount) | (value << (32 - amount));
@@ -277,7 +833,16 @@
       return result;
     }
 
-    renderClasses();
+    // بازیابی نشست قبلی استاد در صورت رفرش صفحه
+    const savedSession = localStorage.getItem("teacher_session");
+    if (savedSession) {
+      try {
+        enterDashboard(JSON.parse(savedSession));
+      } catch {
+        localStorage.removeItem("teacher_session");
+      }
+    }
+    syncServerTime();
   </script>
 </body>
 </html>
