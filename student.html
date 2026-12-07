@@ -160,9 +160,18 @@
       letter-spacing: 0.5px;
     }
 
-    .field {
-      margin-bottom: 22px;
+    .browser-block {
+      display: none;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(254, 202, 202, 0.35);
+      padding: 18px 16px;
+      text-align: center;
+      color: #fecaca;
+      font-size: 13px;
+      line-height: 1.9;
     }
+
+    .field { margin-bottom: 22px; }
 
     label {
       display: block;
@@ -333,21 +342,21 @@
           <div class="step-item">
             <span class="step-num">01</span>
             <div>
-              <span class="step-title">احراز هویت دستگاه</span>
-              <span class="step-desc">قفل هوشمند یک‌به‌یک گوشی و شماره دانشجویی</span>
+              <span class="step-title">فقط مرورگر Chrome یا Safari</span>
+              <span class="step-desc">سایر مرورگرها برای جلوگیری از ثبت چندگانه مسدود هستند</span>
             </div>
           </div>
           <div class="step-item">
             <span class="step-num">02</span>
             <div>
-              <span class="step-title">اسکن مستقیم دوربین پشت</span>
-              <span class="step-desc">بدون امکان انتخاب عکس از گالری و با اعتبار ۱۵ ثانیه‌ای</span>
+              <span class="step-title">احراز هویت سطح سیستم‌عامل (Passkey)</span>
+              <span class="step-desc">قفل هوشمند گوشی و بررسی مشخصات سخت‌افزاری دستگاه</span>
             </div>
           </div>
           <div class="step-item">
             <span class="step-num">03</span>
             <div>
-              <span class="step-title">ثبت آنی در لیست استاد</span>
+              <span class="step-title">اسکن مستقیم دوربین پشت</span>
               <span class="step-desc">قابل استفاده برای چند کلاس متفاوت در یک روز</span>
             </div>
           </div>
@@ -357,34 +366,43 @@
       <div class="form-card">
         <h2>فرم ثبت حضور و غیاب</h2>
 
-        <div class="field">
-          <label for="lastName">نام خانوادگی</label>
-          <input type="text" id="lastName" placeholder="مثلاً محمدی" />
+        <!-- پیام مسدودسازی مرورگر غیرمجاز -->
+        <div id="browserBlockBox" class="browser-block">
+          <strong>مرورگر فعلی مجاز نیست</strong><br />
+          برای جلوگیری از تقلب، ثبت حضور فقط در مرورگر <strong>Google Chrome</strong> (اندروید / کامپیوتر) یا <strong>Safari</strong> (آیفون) امکان‌پذیر است.
+          <button type="button" id="copyLinkBtn" class="btn-primary-light" style="margin-top:14px;">کپی لینک صفحه برای باز کردن در Chrome / Safari</button>
         </div>
 
-        <div class="field">
-          <label for="studentId">شماره دانشجویی</label>
-          <input type="text" id="studentId" inputmode="numeric" placeholder="مثلاً 401123456" dir="ltr" style="text-align:right; letter-spacing:1px;" />
+        <div id="studentFormContent">
+          <div class="field">
+            <label for="lastName">نام خانوادگی</label>
+            <input type="text" id="lastName" placeholder="مثلاً محمدی" />
+          </div>
+
+          <div class="field">
+            <label for="studentId">شماره دانشجویی</label>
+            <input type="text" id="studentId" inputmode="numeric" placeholder="مثلاً 401123456" dir="ltr" style="text-align:right; letter-spacing:1px;" />
+          </div>
+
+          <button id="authBtn" class="btn-primary-light">۱. تایید هویت دانشجو</button>
+          <button id="scanBtn" disabled>۲. باز کردن دوربین پشت و اسکن QR</button>
+          <button id="stopBtn" class="btn-secondary" style="display:none;">بستن دوربین</button>
+
+          <div id="reader-wrap">
+            <video id="video" playsinline muted autoplay></video>
+            <div class="scan-frame"></div>
+          </div>
+          <canvas id="canvas" style="display:none;"></canvas>
+
+          <div id="status" class="status"></div>
+          <div id="authBadge" class="auth-badge"></div>
         </div>
-
-        <button id="authBtn" class="btn-primary-light">۱. تایید هویت دانشجو</button>
-        <button id="scanBtn" disabled>۲. باز کردن دوربین پشت و اسکن QR</button>
-        <button id="stopBtn" class="btn-secondary" style="display:none;">بستن دوربین</button>
-
-        <div id="reader-wrap">
-          <video id="video" playsinline muted autoplay></video>
-          <div class="scan-frame"></div>
-        </div>
-        <canvas id="canvas" style="display:none;"></canvas>
-
-        <div id="status" class="status"></div>
-        <div id="authBadge" class="auth-badge"></div>
       </div>
     </section>
 
     <footer class="footer">
       <div class="page-index">.02</div>
-      <div>STUDENT PORTAL · LIVE QR</div>
+      <div>STUDENT PORTAL · PROTECTED MODE</div>
     </footer>
   </main>
 
@@ -392,6 +410,9 @@
     // لینک Web App گرفته‌شده از Google Apps Script را اینجا قرار دهید:
     const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZV_3fvWxGNnZrjkTNjGBejrPy62q4Ah14TC0u59IvE6ls0EEDnbUeRXT-y41yHoNy/exec";
 
+    const browserBlockBox = document.getElementById("browserBlockBox");
+    const copyLinkBtn = document.getElementById("copyLinkBtn");
+    const studentFormContent = document.getElementById("studentFormContent");
     const lastNameInput = document.getElementById("lastName");
     const studentIdInput = document.getElementById("studentId");
     const authBtn = document.getElementById("authBtn");
@@ -408,12 +429,140 @@
     let scanFrameId = null;
     let verifiedDeviceId = null;
     let verifiedAuthMethod = null;
+    let cachedDeviceSig = "";
+    let cachedClientIp = "";
     let isSubmitting = false;
 
     const savedStudent = localStorage.getItem("student_id");
     const savedLastName = localStorage.getItem("student_last_name");
     if (savedStudent) studentIdInput.value = savedStudent;
     if (savedLastName) lastNameInput.value = savedLastName;
+
+    // --- لایه ۱: قفل مرورگر مجاز (فقط Chrome و Safari اصلی) ---
+    async function enforceAllowedBrowser() {
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+
+      let isBrave = false;
+      try {
+        if (navigator.brave && typeof navigator.brave.isBrave === "function") {
+          isBrave = await navigator.brave.isBrave();
+        }
+      } catch {}
+
+      const blockedPattern =
+        /Firefox|FxiOS|Edg|EdgA|EdgiOS|OPR|OPiOS|Opera|SamsungBrowser|UCBrowser|YaBrowser|DuckDuckGo|MiuiBrowser|HuaweiBrowser|Puffin|Vivaldi|Instagram|FBAN|FBAV|Telegram|WhatsApp|Snapchat|Line\/|Twitter|; wv\)/i;
+
+      let allowed = false;
+      if (isBrave || blockedPattern.test(ua)) {
+        allowed = false;
+      } else if (isIOS) {
+        allowed = /Safari/i.test(ua) && !/CriOS/i.test(ua);
+      } else if (isAndroid) {
+        allowed = /Chrome\/\d+/i.test(ua);
+      } else {
+        // دسکتاپ: فقط Chrome یا Safari
+        allowed = /Chrome\/\d+|Safari\/\d+/i.test(ua);
+      }
+
+      if (!allowed) {
+        studentFormContent.style.display = "none";
+        browserBlockBox.style.display = "block";
+      }
+      return allowed;
+    }
+
+    copyLinkBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        copyLinkBtn.textContent = "✓ لینک کپی شد — در Chrome یا Safari باز کنید";
+      } catch {
+        copyLinkBtn.textContent = window.location.href;
+      }
+    });
+
+    // --- لایه ۳: ساخت امضای سخت‌افزاری مستقل از مرورگر + دریافت IP ---
+    async function computeSha256Hex(text) {
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, "0")).join("");
+      }
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function getGpuInfo() {
+      try {
+        const c = document.createElement("canvas");
+        const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+        if (!gl) return "nogl";
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        if (ext) {
+          const vendor = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) || "";
+          const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "";
+          return (vendor + "|" + renderer).toLowerCase().trim();
+        }
+        return String(gl.getParameter(gl.RENDERER) || "").toLowerCase().trim();
+      } catch {
+        return "nogl";
+      }
+    }
+
+    async function buildDeviceSignature() {
+      const minSide = Math.min(screen.width || 0, screen.height || 0);
+      const maxSide = Math.max(screen.width || 0, screen.height || 0);
+      const dpr = Math.round((window.devicePixelRatio || 1) * 100);
+      const cores = navigator.hardwareConcurrency || 0;
+      const touch = navigator.maxTouchPoints || 0;
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      const gpu = getGpuInfo();
+
+      let modelInfo = "";
+      try {
+        if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
+          const hints = await navigator.userAgentData.getHighEntropyValues(["model", "platform", "platformVersion"]);
+          modelInfo = [hints.platform || "", hints.model || ""].join("|").toLowerCase();
+        }
+      } catch {}
+
+      if (!modelInfo) {
+        const ua = navigator.userAgent || "";
+        if (/iPhone/i.test(ua)) modelInfo = "ios|iphone";
+        else if (/iPad/i.test(ua)) modelInfo = "ios|ipad";
+        else if (/Android/i.test(ua)) modelInfo = "android";
+        else modelInfo = "desktop";
+      }
+
+      const raw = [minSide + "x" + maxSide, dpr, cores, touch, tz, gpu, modelInfo].join("::");
+      const hash = await computeSha256Hex(raw);
+      return "SIG-" + hash.slice(0, 16);
+    }
+
+    async function fetchClientIp() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+      try {
+        const res = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+        const json = await res.json();
+        return String(json.ip || "").trim();
+      } catch {
+        return "";
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    // آماده‌سازی در پس‌زمینه
+    enforceAllowedBrowser().then(async ok => {
+      if (!ok) return;
+      cachedDeviceSig = await buildDeviceSignature();
+      cachedClientIp = await fetchClientIp();
+    });
 
     function toEnglishDigits(str) {
       return String(str || "")
@@ -477,6 +626,7 @@
       return arr.buffer;
     }
 
+    // --- لایه ۲: احراز هویت ارتقایافته با Passkey سطح سیستم‌عامل ---
     async function authenticateDevice(studentId) {
       let canUseWebAuthn = false;
       if (window.PublicKeyCredential && navigator.credentials) {
@@ -491,12 +641,50 @@
         const savedCredId = (await dbGet("webauthn_id")) || localStorage.getItem("webauthn_id");
         const challenge = crypto.getRandomValues(new Uint8Array(32));
 
-        try {
-          if (!savedCredId) {
-            setStatus("info", "لطفاً با اثر انگشت، تشخیص چهره یا رمز گوشی هویت خود را تایید کنید...");
-            const cred = await navigator.credentials.create({
+        // اگر کلید در حافظه مرورگر هست، مستقیم تایید شود
+        if (savedCredId) {
+          try {
+            setStatus("info", "لطفاً با اثر انگشت، چهره یا قفل گوشی هویت خود را تایید کنید...");
+            await navigator.credentials.get({
               publicKey: {
                 challenge,
+                allowCredentials: [{ id: base64UrlToBuf(savedCredId), type: "public-key" }],
+                userVerification: "required",
+                timeout: 60000
+              }
+            });
+            return { deviceId: "WA-" + savedCredId.slice(0, 28), authMethod: "Passkey (بیومتریک)" };
+          } catch (err) {
+            if (err.name === "NotAllowedError") {
+              throw new Error("احراز هویت لغو شد. برای ادامه باید تایید را انجام دهید.");
+            }
+          }
+        } else {
+          // اگر حافظه مرورگر خالی است (مثلاً تب ناشناس یا پاک شدن کش)، اول Passkey سطح سیستم‌عامل را چک کن
+          try {
+            setStatus("info", "در حال بررسی کلید هویت ذخیره شده روی سیستم‌عامل گوشی...");
+            const existingCred = await navigator.credentials.get({
+              publicKey: {
+                challenge,
+                userVerification: "required",
+                timeout: 45000
+              }
+            });
+            if (existingCred && existingCred.rawId) {
+              const recoveredId = bufToBase64Url(existingCred.rawId);
+              localStorage.setItem("webauthn_id", recoveredId);
+              await dbSet("webauthn_id", recoveredId);
+              return { deviceId: "WA-" + recoveredId.slice(0, 28), authMethod: "Passkey سیستم‌عامل" };
+            }
+          } catch {
+            // هیچ Passkey قبلی روی گوشی نبود؛ ساخت Passkey جدید
+          }
+
+          try {
+            setStatus("info", "ثبت اولیه دستگاه: لطفاً با اثر انگشت، چهره یا رمز گوشی تایید کنید...");
+            const cred = await navigator.credentials.create({
+              publicKey: {
+                challenge: crypto.getRandomValues(new Uint8Array(32)),
                 rp: { name: "سیستم حضور و غیاب دانشگاه" },
                 user: {
                   id: new TextEncoder().encode(studentId),
@@ -509,6 +697,8 @@
                 ],
                 authenticatorSelection: {
                   authenticatorAttachment: "platform",
+                  residentKey: "required",
+                  requireResidentKey: true,
                   userVerification: "required"
                 },
                 timeout: 60000
@@ -517,22 +707,11 @@
             const credId = bufToBase64Url(cred.rawId);
             localStorage.setItem("webauthn_id", credId);
             await dbSet("webauthn_id", credId);
-            return { deviceId: "WA-" + credId.slice(0, 28), authMethod: "بیومتریک (WebAuthn)" };
-          } else {
-            setStatus("info", "لطفاً با اثر انگشت یا قفل صفحه گوشی تایید کنید...");
-            await navigator.credentials.get({
-              publicKey: {
-                challenge,
-                allowCredentials: [{ id: base64UrlToBuf(savedCredId), type: "public-key" }],
-                userVerification: "required",
-                timeout: 60000
-              }
-            });
-            return { deviceId: "WA-" + savedCredId.slice(0, 28), authMethod: "بیومتریک (WebAuthn)" };
-          }
-        } catch (err) {
-          if (err.name === "NotAllowedError") {
-            throw new Error("احراز هویت لغو شد. برای ادامه باید تایید را انجام دهید.");
+            return { deviceId: "WA-" + credId.slice(0, 28), authMethod: "Passkey (بیومتریک)" };
+          } catch (err) {
+            if (err.name === "NotAllowedError") {
+              throw new Error("احراز هویت لغو شد. برای ادامه باید تایید را انجام دهید.");
+            }
           }
         }
       }
@@ -567,13 +746,16 @@
       authBtn.disabled = true;
 
       try {
+        if (!cachedDeviceSig) cachedDeviceSig = await buildDeviceSignature();
+        if (!cachedClientIp) cachedClientIp = await fetchClientIp();
+
         const auth = await authenticateDevice(sid);
         verifiedDeviceId = auth.deviceId;
         verifiedAuthMethod = auth.authMethod;
 
         authBtn.textContent = "✓ هویت دانشجو تایید شد";
         authBtn.className = "btn-success";
-        authBadge.textContent = "روش تایید دستگاه: " + auth.authMethod;
+        authBadge.textContent = "روش تایید: " + auth.authMethod;
 
         scanBtn.disabled = false;
         scanBtn.className = "btn-primary-light";
@@ -680,6 +862,9 @@
       setStatus("info", "کلاس «" + qrData.c + "» شناسایی شد. در حال ثبت حضور...");
 
       try {
+        if (!cachedDeviceSig) cachedDeviceSig = await buildDeviceSignature();
+        if (!cachedClientIp) cachedClientIp = await fetchClientIp();
+
         const res = await fetch(GOOGLE_SCRIPT_URL, {
           method: "POST",
           redirect: "follow",
@@ -693,7 +878,9 @@
             bucket: qrData.b,
             token: qrData.t,
             deviceId: verifiedDeviceId,
-            authMethod: verifiedAuthMethod
+            authMethod: verifiedAuthMethod,
+            deviceSig: cachedDeviceSig,
+            clientIp: cachedClientIp
           })
         });
 
