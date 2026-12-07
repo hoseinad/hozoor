@@ -28,9 +28,27 @@
       background: #0f172a; color: #fff; font-size: 14px; outline: none;
     }
     input:focus, select:focus { border-color: #38bdf8; }
-    .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-    .row > * { flex: 1; min-width: 130px; }
+    .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 180px; }
     .row-nowrap { display: flex; gap: 8px; margin-top: 10px; }
+
+    .date-inputs {
+      display: flex; gap: 6px; align-items: center;
+    }
+    .date-inputs input {
+      text-align: center; padding: 11px 6px; font-size: 13.5px;
+    }
+    .date-inputs .slash {
+      color: #64748b; font-weight: bold; font-size: 16px; user-select: none;
+    }
+    .date-quick {
+      display: flex; gap: 6px; margin-top: 6px;
+    }
+    .btn-mini {
+      flex: 1; background: #334155; color: #e2e8f0; padding: 6px 8px;
+      font-size: 11.5px; border-radius: 8px; font-weight: normal;
+    }
+
     button {
       border: none; border-radius: 10px; padding: 11px 14px; font-size: 14px;
       cursor: pointer; font-weight: bold; transition: opacity 0.2s; color: #fff;
@@ -228,8 +246,18 @@
               <select id="filterClass"></select>
             </div>
             <div>
-              <label for="filterDate">فیلتر بر اساس تاریخ شمسی:</label>
-              <select id="filterDate"></select>
+              <label>تاریخ شمسی دلخواه (روز / ماه / سال):</label>
+              <div class="date-inputs">
+                <input type="text" id="filterDay" inputmode="numeric" maxlength="2" placeholder="روز (16)" />
+                <span class="slash">/</span>
+                <input type="text" id="filterMonth" inputmode="numeric" maxlength="2" placeholder="ماه (09)" />
+                <span class="slash">/</span>
+                <input type="text" id="filterYear" inputmode="numeric" maxlength="4" placeholder="سال (1405)" />
+              </div>
+              <div class="date-quick">
+                <button type="button" class="btn-mini" id="btnTodayDate">تاریخ امروز</button>
+                <button type="button" class="btn-mini" id="btnClearDate">همه تاریخ‌ها (خالی کردن)</button>
+              </div>
             </div>
           </div>
 
@@ -309,9 +337,13 @@
     const refreshLiveBtn = document.getElementById("refreshLiveBtn");
     const liveTableBody = document.getElementById("liveTableBody");
 
-    // المان‌های آرشیو
+    // المان‌های آرشیو (تاریخ دستی)
     const filterClass = document.getElementById("filterClass");
-    const filterDate = document.getElementById("filterDate");
+    const filterYear = document.getElementById("filterYear");
+    const filterMonth = document.getElementById("filterMonth");
+    const filterDay = document.getElementById("filterDay");
+    const btnTodayDate = document.getElementById("btnTodayDate");
+    const btnClearDate = document.getElementById("btnClearDate");
     const loadArchiveBtn = document.getElementById("loadArchiveBtn");
     const downloadExcelBtn = document.getElementById("downloadExcelBtn");
     const archiveMsg = document.getElementById("archiveMsg");
@@ -326,6 +358,57 @@
     let livePollInterval = null;
     let lastBucket = -1;
     let currentArchiveRecords = [];
+    let lastSelectedDate = "ALL";
+
+    function toEnglishDigits(str) {
+      return String(str || "")
+        .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+        .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+    }
+
+    function setDateInputs(shamsiStr) {
+      if (!shamsiStr || !shamsiStr.includes("/")) {
+        filterYear.value = "";
+        filterMonth.value = "";
+        filterDay.value = "";
+        return;
+      }
+      const parts = shamsiStr.split("/");
+      filterYear.value = parts[0] || "";
+      filterMonth.value = parts[1] || "";
+      filterDay.value = parts[2] || "";
+    }
+
+    function getManualShamsiDate() {
+      const y = toEnglishDigits(filterYear.value.trim());
+      const m = toEnglishDigits(filterMonth.value.trim());
+      const d = toEnglishDigits(filterDay.value.trim());
+
+      // اگر هر سه خالی باشند یعنی همه تاریخ‌ها
+      if (!y && !m && !d) {
+        return { ok: true, value: "ALL" };
+      }
+
+      if (!y || !m || !d) {
+        return { ok: false, error: "لطفاً هر سه فیلد روز، ماه و سال را کامل وارد کنید (یا برای دیدن همه تاریخ‌ها هر سه را خالی بگذارید)." };
+      }
+
+      if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(m) || !/^\d{1,2}$/.test(d)) {
+        return { ok: false, error: "فرمت تاریخ اشتباه است. سال را ۴ رقمی (مثلاً 1405) و ماه و روز را عددی وارد کنید." };
+      }
+
+      const mNum = Number(m);
+      const dNum = Number(d);
+      if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) {
+        return { ok: false, error: "ماه باید بین 1 تا 12 و روز باید بین 1 تا 31 باشد." };
+      }
+
+      const formatted = y + "/" + String(mNum).padStart(2, "0") + "/" + String(dNum).padStart(2, "0");
+      filterYear.value = y;
+      filterMonth.value = String(mNum).padStart(2, "0");
+      filterDay.value = String(dNum).padStart(2, "0");
+      return { ok: true, value: formatted };
+    }
 
     function showMsg(el, type, text) {
       el.className = "msg " + type;
@@ -346,7 +429,6 @@
       return await res.json();
     }
 
-    // همگام‌سازی ساعت و گرفتن تاریخ شمسی امروز از سرور گوگل
     async function syncServerTime() {
       if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("YOUR_DEPLOY_ID")) {
         syncStatusAuth.textContent = "⚠️ لینک گوگل‌شیت تنظیم نشده است.";
@@ -377,7 +459,6 @@
       }
     }
 
-    // --- سوییچ تب‌های ورود و ثبت‌نام ---
     tabLoginBtn.addEventListener("click", () => {
       tabLoginBtn.classList.add("active");
       tabRegisterBtn.classList.remove("active");
@@ -394,7 +475,6 @@
       hideMsg(authMsg);
     });
 
-    // ثبت‌نام استاد
     document.getElementById("registerSubmitBtn").addEventListener("click", async () => {
       const fullName = document.getElementById("regFullName").value.trim();
       const username = document.getElementById("regUsername").value.trim().toLowerCase();
@@ -422,7 +502,6 @@
       }
     });
 
-    // ورود استاد
     document.getElementById("loginSubmitBtn").addEventListener("click", async () => {
       const username = document.getElementById("loginUsername").value.trim().toLowerCase();
       const password = document.getElementById("loginPassword").value;
@@ -470,7 +549,6 @@
       authSection.style.display = "block";
     });
 
-    // --- سوییچ تب‌های داشبورد ---
     navQrTab.addEventListener("click", () => {
       navQrTab.classList.add("active");
       navListTab.classList.remove("active");
@@ -486,7 +564,20 @@
       loadArchive(true);
     });
 
-    // --- مدیریت کلاس‌های استاد (ذخیره در سرور) ---
+    btnTodayDate.addEventListener("click", () => {
+      if (todayShamsi) {
+        setDateInputs(todayShamsi);
+        loadArchive(false);
+      } else {
+        showMsg(archiveMsg, "err", "تاریخ امروز هنوز از سرور دریافت نشده است؛ می‌توانید دستی تایپ کنید.");
+      }
+    });
+
+    btnClearDate.addEventListener("click", () => {
+      setDateInputs("");
+      loadArchive(false);
+    });
+
     function renderClasses(selectedName) {
       classSelect.innerHTML = "";
       currentTeacher.classes.forEach(c => {
@@ -533,7 +624,6 @@
       await syncClassesToServer();
     });
 
-    // --- برگزاری کلاس و QR پویا ---
     toggleBtn.addEventListener("click", () => {
       if (!isRunning) {
         if (!classSelect.value) return showMsg(dashMsg, "err", "ابتدا یک کلاس انتخاب کنید.");
@@ -609,7 +699,6 @@
       qrContainer.innerHTML = qr.createSvgTag(8, 2);
     }
 
-    // --- لیست زنده زیر QR ---
     refreshLiveBtn.addEventListener("click", fetchLiveAttendance);
 
     async function fetchLiveAttendance() {
@@ -652,15 +741,25 @@
       } catch {}
     }
 
-    // --- آرشیو حضور و غیاب و خروجی اکسل ---
     loadArchiveBtn.addEventListener("click", () => loadArchive(false));
 
     async function loadArchive(isFirstLoad) {
       if (!currentTeacher) return;
-      showMsg(archiveMsg, "info", "در حال دریافت لیست حضور و غیاب...");
+
+      if (isFirstLoad && todayShamsi && !filterYear.value && !filterMonth.value && !filterDay.value) {
+        setDateInputs(todayShamsi);
+      }
+
+      const dateCheck = getManualShamsiDate();
+      if (!dateCheck.ok) {
+        return showMsg(archiveMsg, "err", dateCheck.error);
+      }
 
       const selectedClass = isFirstLoad ? "ALL" : (filterClass.value || "ALL");
-      const selectedDate = isFirstLoad ? (todayShamsi || "ALL") : (filterDate.value || "ALL");
+      const selectedDate = dateCheck.value;
+      lastSelectedDate = selectedDate;
+
+      showMsg(archiveMsg, "info", "در حال دریافت لیست حضور و غیاب...");
 
       try {
         const res = await apiPost({
@@ -677,7 +776,11 @@
 
         hideMsg(archiveMsg);
 
-        // پر کردن لیست کشویی فیلتر کلاس
+        if (res.todayShamsi && !todayShamsi) {
+          todayShamsi = res.todayShamsi;
+          todayShamsiLabel.textContent = todayShamsi;
+        }
+
         const allClasses = Array.from(new Set([...(currentTeacher.classes || []), ...(res.availableClasses || [])]));
         filterClass.innerHTML = '<option value="ALL">همه کلاس‌ها</option>';
         allClasses.forEach(c => {
@@ -688,22 +791,11 @@
         });
         filterClass.value = allClasses.includes(selectedClass) ? selectedClass : "ALL";
 
-        // پر کردن لیست کشویی فیلتر تاریخ شمسی
-        const allDates = res.availableDates || [];
-        filterDate.innerHTML = '<option value="ALL">همه تاریخ‌ها</option>';
-        allDates.forEach(d => {
-          const opt = document.createElement("option");
-          opt.value = d;
-          opt.textContent = d;
-          filterDate.appendChild(opt);
-        });
-        filterDate.value = allDates.includes(selectedDate) ? selectedDate : "ALL";
-
         currentArchiveRecords = res.records || [];
         archiveCount.textContent = currentArchiveRecords.length;
 
         if (currentArchiveRecords.length === 0) {
-          archiveTableBody.innerHTML = '<tr><td colspan="7" class="empty-row">موردی برای این فیلتر پیدا نشد.</td></tr>';
+          archiveTableBody.innerHTML = '<tr><td colspan="7" class="empty-row">موردی برای این کلاس و تاریخ پیدا نشد.</td></tr>';
           return;
         }
 
@@ -726,7 +818,6 @@
       }
     }
 
-    // دانلود خروجی اکسل (CSV با پشتیبانی کامل از فونت فارسی)
     downloadExcelBtn.addEventListener("click", () => {
       if (!currentArchiveRecords || currentArchiveRecords.length === 0) {
         return showMsg(archiveMsg, "err", "لیستی برای دانلود وجود ندارد.");
@@ -751,7 +842,7 @@
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const safeDate = (filterDate.value || "all").replace(/\//g, "-");
+      const safeDate = (lastSelectedDate || "all").replace(/\//g, "-");
       a.href = url;
       a.download = `attendance_${currentTeacher.username}_${safeDate}.csv`;
       document.body.appendChild(a);
@@ -833,7 +924,6 @@
       return result;
     }
 
-    // بازیابی نشست قبلی استاد در صورت رفرش صفحه
     const savedSession = localStorage.getItem("teacher_session");
     if (savedSession) {
       try {
