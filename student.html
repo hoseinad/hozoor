@@ -336,7 +336,7 @@
     <section class="split">
       <div class="info-col">
         <h1>ثبت حضور دانشجو</h1>
-        <p>مشخصات خود را وارد کنید، هویت دستگاه را تایید کرده و کد QR پویا روی نمایشگر کلاس را اسکن نمایید.</p>
+        <p>مشخصات خود را وارد کنید، هویت دستگاه را با اثر انگشت یا رمز گوشی تایید کرده و کد QR پویا روی نمایشگر کلاس را اسکن نمایید.</p>
 
         <div class="step-list">
           <div class="step-item">
@@ -349,8 +349,8 @@
           <div class="step-item">
             <span class="step-num">02</span>
             <div>
-              <span class="step-title">احراز هویت بیومتریک دستگاه</span>
-              <span class="step-desc">قفل هوشمند گوشی و بررسی مشخصات سخت‌افزاری دستگاه</span>
+              <span class="step-title">احراز هویت مستقیم بیومتریک</span>
+              <span class="step-desc">قفل هوشمند یک‌به‌یک گوشی و شماره دانشجویی</span>
             </div>
           </div>
           <div class="step-item">
@@ -374,7 +374,7 @@
 
         <div id="studentFormContent">
           <div class="field">
-            <label for="lastName">نام و نام خانوادگی</label>
+            <label for="lastName">نام خانوادگی</label>
             <input type="text" id="lastName" placeholder="مثلاً محمدی" />
           </div>
 
@@ -408,6 +408,7 @@
   <script>
     // لینک Web App گرفته‌شده از Google Apps Script را اینجا قرار دهید:
     const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZV_3fvWxGNnZrjkTNjGBejrPy62q4Ah14TC0u59IvE6ls0EEDnbUeRXT-y41yHoNy/exec";
+    const CRED_STORAGE_KEY = "webauthn_cred_v3";
 
     const browserBlockBox = document.getElementById("browserBlockBox");
     const copyLinkBtn = document.getElementById("copyLinkBtn");
@@ -430,6 +431,9 @@
     let verifiedAuthMethod = null;
     let cachedDeviceSig = "";
     let cachedClientIp = "";
+    let preloadedCredId = localStorage.getItem(CRED_STORAGE_KEY) || "";
+    let preloadedFallbackId = localStorage.getItem("fallback_device_id") || "";
+    let biometricSupported = false;
     let isSubmitting = false;
 
     const savedStudent = localStorage.getItem("student_id");
@@ -509,6 +513,24 @@
       }
     }
 
+    function getCanvasHashSeed() {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 200;
+        c.height = 40;
+        const g = c.getContext("2d");
+        g.textBaseline = "top";
+        g.font = "14px Arial";
+        g.fillStyle = "#f60";
+        g.fillRect(10, 5, 60, 20);
+        g.fillStyle = "#069";
+        g.fillText("hozoor-sig-2026", 12, 10);
+        return c.toDataURL().slice(-64);
+      } catch {
+        return "nocanvas";
+      }
+    }
+
     async function buildDeviceSignature() {
       const minSide = Math.min(screen.width || 0, screen.height || 0);
       const maxSide = Math.max(screen.width || 0, screen.height || 0);
@@ -517,11 +539,12 @@
       const touch = navigator.maxTouchPoints || 0;
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
       const gpu = getGpuInfo();
+      const canvasSeed = getCanvasHashSeed();
 
       let modelInfo = "";
       try {
         if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
-          const hints = await navigator.userAgentData.getHighEntropyValues(["model", "platform", "platformVersion"]);
+          const hints = await navigator.userAgentData.getHighEntropyValues(["model", "platform"]);
           modelInfo = [hints.platform || "", hints.model || ""].join("|").toLowerCase();
         }
       } catch {}
@@ -534,14 +557,14 @@
         else modelInfo = "desktop";
       }
 
-      const raw = [minSide + "x" + maxSide, dpr, cores, touch, tz, gpu, modelInfo].join("::");
+      const raw = [minSide + "x" + maxSide, dpr, cores, touch, tz, gpu, modelInfo, canvasSeed].join("::");
       const hash = await computeSha256Hex(raw);
       return "SIG-" + hash.slice(0, 16);
     }
 
     async function fetchClientIp() {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 2500);
+      const timeout = setTimeout(() => controller.abort(), 2000);
       try {
         const res = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
         const json = await res.json();
@@ -551,23 +574,6 @@
       } finally {
         clearTimeout(timeout);
       }
-    }
-
-    enforceAllowedBrowser().then(async ok => {
-      if (!ok) return;
-      cachedDeviceSig = await buildDeviceSignature();
-      cachedClientIp = await fetchClientIp();
-    });
-
-    function toEnglishDigits(str) {
-      return String(str || "")
-        .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
-        .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
-    }
-
-    function setStatus(type, msg) {
-      statusEl.className = "status " + type;
-      statusEl.textContent = msg;
     }
 
     function openDB() {
@@ -605,6 +611,42 @@
       } catch {}
     }
 
+    // آماده‌سازی کامل در پس‌زمینه هنگام باز شدن صفحه تا هنگام کلیک هیچ تاخیری نباشد
+    enforceAllowedBrowser().then(async ok => {
+      if (!ok) return;
+
+      if (window.PublicKeyCredential && navigator.credentials) {
+        try {
+          biometricSupported = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        } catch {
+          biometricSupported = false;
+        }
+      }
+
+      if (!preloadedCredId) {
+        const dbCred = await dbGet(CRED_STORAGE_KEY);
+        if (dbCred) preloadedCredId = dbCred;
+      }
+      if (!preloadedFallbackId) {
+        const dbFb = await dbGet("fallback_device_id");
+        if (dbFb) preloadedFallbackId = dbFb;
+      }
+
+      cachedDeviceSig = await buildDeviceSignature();
+      cachedClientIp = await fetchClientIp();
+    });
+
+    function toEnglishDigits(str) {
+      return String(str || "")
+        .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+        .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+    }
+
+    function setStatus(type, msg) {
+      statusEl.className = "status " + type;
+      statusEl.textContent = msg;
+    }
+
     function bufToBase64Url(buf) {
       const bytes = new Uint8Array(buf);
       let str = "";
@@ -621,30 +663,24 @@
       return arr.buffer;
     }
 
-    // احراز هویت مستقیم بیومتریک بدون خطای No passkeys available
-    async function authenticateDevice(studentId) {
-      let canUseWebAuthn = false;
-      if (window.PublicKeyCredential && navigator.credentials) {
-        try {
-          canUseWebAuthn = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-        } catch {
-          canUseWebAuthn = false;
-        }
-      }
+    // فراخوانی مستقیم و بدون تاخیر حسگر اثر انگشت در لحظه کلیک
+    async function authenticateDeviceImmediately(studentId) {
+      const canUseBiometric = biometricSupported && window.PublicKeyCredential && navigator.credentials;
 
-      if (canUseWebAuthn) {
-        const savedCredId = (await dbGet("webauthn_id")) || localStorage.getItem("webauthn_id");
+      if (canUseBiometric) {
         const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const rpId = window.location.hostname;
 
-        try {
-          if (savedCredId) {
-            setStatus("info", "لطفاً با اثر انگشت، چهره یا قفل گوشی هویت خود را تایید کنید...");
+        if (preloadedCredId) {
+          setStatus("info", "لطفاً با اثر انگشت، چهره یا رمز گوشی هویت خود را تایید کنید...");
+          try {
             await navigator.credentials.get({
               publicKey: {
                 challenge,
+                rpId,
                 allowCredentials: [
                   {
-                    id: base64UrlToBuf(savedCredId),
+                    id: base64UrlToBuf(preloadedCredId),
                     type: "public-key",
                     transports: ["internal"]
                   }
@@ -653,15 +689,19 @@
                 timeout: 60000
               }
             });
-            return { deviceId: "WA-" + savedCredId.slice(0, 28), authMethod: "بیومتریک (WebAuthn)" };
-          } else {
-            setStatus("info", "لطفاً با اثر انگشت، تشخیص چهره یا رمز گوشی هویت خود را ثبت کنید...");
+            return { deviceId: "WA-" + preloadedCredId.slice(0, 28), authMethod: "بیومتریک (اثر انگشت)" };
+          } catch (err) {
+            throw new Error("تایید اثر انگشت انجام نشد یا لغو شد. اگر کلید گوشی تغییر کرده، صفحه را در مرورگر Chrome اصلی باز کرده و مجدد تلاش کنید.");
+          }
+        } else {
+          setStatus("info", "ثبت اولیه دستگاه: لطفاً حسگر اثر انگشت یا رمز گوشی را لمس کنید...");
+          try {
             const cred = await navigator.credentials.create({
               publicKey: {
                 challenge,
-                rp: { name: "سیستم حضور و غیاب دانشگاه" },
+                rp: { id: rpId, name: "سامانه حضور و غیاب" },
                 user: {
-                  id: new TextEncoder().encode(studentId),
+                  id: new TextEncoder().encode("stu-" + studentId),
                   name: studentId,
                   displayName: "دانشجو " + studentId
                 },
@@ -671,31 +711,33 @@
                 ],
                 authenticatorSelection: {
                   authenticatorAttachment: "platform",
-                  residentKey: "preferred",
+                  residentKey: "discouraged",
+                  requireResidentKey: false,
                   userVerification: "required"
                 },
                 timeout: 60000
               }
             });
             const credId = bufToBase64Url(cred.rawId);
-            localStorage.setItem("webauthn_id", credId);
-            await dbSet("webauthn_id", credId);
-            return { deviceId: "WA-" + credId.slice(0, 28), authMethod: "بیومتریک (WebAuthn)" };
-          }
-        } catch (err) {
-          if (err.name === "NotAllowedError") {
-            throw new Error("احراز هویت لغو شد. برای ادامه باید اثر انگشت یا رمز گوشی را تایید کنید.");
+            preloadedCredId = credId;
+            localStorage.setItem(CRED_STORAGE_KEY, credId);
+            dbSet(CRED_STORAGE_KEY, credId);
+            return { deviceId: "WA-" + credId.slice(0, 28), authMethod: "بیومتریک (اثر انگشت)" };
+          } catch (err) {
+            throw new Error("احراز هویت اثر انگشت لغو شد یا در این پنجره پشتیبانی نمی‌شود. لطفاً لینک را مستقیم در برنامه Chrome (نه داخل تلگرام/پیام‌رسان) باز کنید.");
           }
         }
       }
 
-      let fallbackId = (await dbGet("fallback_device_id")) || localStorage.getItem("fallback_device_id");
+      // فقط برای دستگاه‌هایی که واقعاً حسگر اثر انگشت / قفل بیومتریک ندارند
+      let fallbackId = preloadedFallbackId;
       if (!fallbackId) {
         const rand = crypto.getRandomValues(new Uint8Array(16));
         fallbackId = "FB-" + Array.from(rand, b => b.toString(16).padStart(2, "0")).join("");
+        preloadedFallbackId = fallbackId;
+        localStorage.setItem("fallback_device_id", fallbackId);
+        dbSet("fallback_device_id", fallbackId);
       }
-      localStorage.setItem("fallback_device_id", fallbackId);
-      await dbSet("fallback_device_id", fallbackId);
 
       return { deviceId: fallbackId, authMethod: "جایگزین (بدون بیومتریک)" };
     }
@@ -719,10 +761,8 @@
       authBtn.disabled = true;
 
       try {
-        if (!cachedDeviceSig) cachedDeviceSig = await buildDeviceSignature();
-        if (!cachedClientIp) cachedClientIp = await fetchClientIp();
-
-        const auth = await authenticateDevice(sid);
+        // هیچ await دیگری قبل از احراز هویت قرار نمی‌گیرد تا حسگر فوری باز شود
+        const auth = await authenticateDeviceImmediately(sid);
         verifiedDeviceId = auth.deviceId;
         verifiedAuthMethod = auth.authMethod;
 
