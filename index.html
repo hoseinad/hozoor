@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ثبت حضور دانشجو</title>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"
+    onerror="var s=document.createElement('script');s.src='https://unpkg.com/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(s);"
+  ></script>
   <style>
     * { box-sizing: border-box; font-family: Tahoma, system-ui, sans-serif; }
     body {
@@ -15,24 +18,33 @@
       width: 100%; max-width: 440px; background: #1e293b;
       border-radius: 18px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.4);
     }
-    h1 { margin: 0 0 16px; font-size: 19px; text-align: center; color: #38bdf8; }
-    label { display: block; margin-bottom: 6px; font-size: 13px; color: #cbd5e1; }
+    h1 { margin: 0 0 18px; font-size: 19px; text-align: center; color: #38bdf8; }
+    label { display: block; margin: 12px 0 6px; font-size: 13px; color: #cbd5e1; }
     input {
       width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155;
       background: #0f172a; color: #fff; font-size: 15px; outline: none; text-align: center;
-      letter-spacing: 1px;
     }
+    input:focus { border-color: #38bdf8; }
     button {
-      width: 100%; margin-top: 14px; border: none; border-radius: 10px; padding: 12px;
-      font-size: 15px; font-weight: bold; cursor: pointer; background: #0284c7; color: #fff;
+      width: 100%; margin-top: 12px; border: none; border-radius: 10px; padding: 12px;
+      font-size: 14.5px; font-weight: bold; cursor: pointer; background: #0284c7; color: #fff;
     }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-secondary { background: #475569; margin-top: 10px; font-size: 13px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-success { background: #059669; }
+    .btn-scan { background: #10b981; }
+    .btn-secondary { background: #475569; font-size: 13px; }
     #reader-wrap {
       display: none; margin-top: 16px; overflow: hidden; border-radius: 14px;
-      border: 2px solid #38bdf8; background: #000;
+      border: 2px solid #38bdf8; background: #000; position: relative;
     }
-    #reader { width: 100%; }
+    #video {
+      width: 100%; display: block; max-height: 360px; object-fit: cover;
+    }
+    .scan-frame {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 210px; height: 210px; border: 3px solid #38bdf8; border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35); pointer-events: none;
+    }
     .status {
       margin-top: 16px; padding: 12px; border-radius: 10px; font-size: 13.5px;
       line-height: 1.7; display: none; text-align: center;
@@ -49,15 +61,21 @@
   <div class="card">
     <h1>ثبت حضور و غیاب کلاس</h1>
 
-    <label for="studentId">شماره دانشجویی:</label>
-    <input type="text" id="studentId" inputmode="numeric" placeholder="مثلاً 401123456" />
+    <label for="lastName">نام خانوادگی:</label>
+    <input type="text" id="lastName" placeholder="مثلاً محمدی" />
 
-    <button id="startBtn">احراز هویت و باز کردن دوربین پشت</button>
+    <label for="studentId">شماره دانشجویی:</label>
+    <input type="text" id="studentId" inputmode="numeric" placeholder="مثلاً 401123456" style="letter-spacing:1px;" />
+
+    <button id="authBtn">۱. تایید هویت گوشی</button>
+    <button id="scanBtn" class="btn-scan" disabled>۲. باز کردن دوربین پشت و اسکن QR</button>
     <button id="stopBtn" class="btn-secondary" style="display:none;">بستن دوربین</button>
 
     <div id="reader-wrap">
-      <div id="reader"></div>
+      <video id="video" playsinline muted autoplay></video>
+      <div class="scan-frame"></div>
     </div>
+    <canvas id="canvas" style="display:none;"></canvas>
 
     <div id="status" class="status"></div>
     <div id="authBadge" class="auth-badge"></div>
@@ -67,28 +85,36 @@
     // لینک Web App گرفته‌شده از Google Apps Script را اینجا قرار دهید:
     const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZV_3fvWxGNnZrjkTNjGBejrPy62q4Ah14TC0u59IvE6ls0EEDnbUeRXT-y41yHoNy/exec";
 
+    const lastNameInput = document.getElementById("lastName");
     const studentIdInput = document.getElementById("studentId");
-    const startBtn = document.getElementById("startBtn");
+    const authBtn = document.getElementById("authBtn");
+    const scanBtn = document.getElementById("scanBtn");
     const stopBtn = document.getElementById("stopBtn");
     const readerWrap = document.getElementById("reader-wrap");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const statusEl = document.getElementById("status");
     const authBadge = document.getElementById("authBadge");
 
-    let html5QrCode = null;
+    let videoStream = null;
+    let scanFrameId = null;
     let verifiedDeviceId = null;
     let verifiedAuthMethod = null;
     let isSubmitting = false;
 
-    // بازیابی شماره دانشجویی ذخیره‌شده
+    // بازیابی اطلاعات ذخیره‌شده
     const savedStudent = localStorage.getItem("student_id");
+    const savedLastName = localStorage.getItem("student_last_name");
     if (savedStudent) studentIdInput.value = savedStudent;
+    if (savedLastName) lastNameInput.value = savedLastName;
 
     function setStatus(type, msg) {
       statusEl.className = "status " + type;
       statusEl.textContent = msg;
     }
 
-    // --- ابزارهای ذخیره‌سازی پایدار IndexedDB برای حالت جایگزین ---
+    // --- IndexedDB برای حالت جایگزین ---
     function openDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open("UniAttendDB", 1);
@@ -124,7 +150,6 @@
       } catch {}
     }
 
-    // --- تبدیل‌های Base64URL برای WebAuthn ---
     function bufToBase64Url(buf) {
       const bytes = new Uint8Array(buf);
       let str = "";
@@ -141,7 +166,7 @@
       return arr.buffer;
     }
 
-    // --- احراز هویت WebAuthn با سقوط خودکار به کلید جایگزین ---
+    // --- احراز هویت WebAuthn با حالت جایگزین ---
     async function authenticateDevice(studentId) {
       let canUseWebAuthn = false;
       if (window.PublicKeyCredential && navigator.credentials) {
@@ -196,14 +221,13 @@
             return { deviceId: "WA-" + savedCredId.slice(0, 28), authMethod: "بیومتریک (WebAuthn)" };
           }
         } catch (err) {
-          // اگر کاربر خودش لغو نکرده بود یا دستگاه پشتیبانی نکرد، سراغ حالت جایگزین می‌رویم
           if (err.name === "NotAllowedError") {
-            throw new Error("احراز هویت توسط کاربر لغو شد. برای ثبت حضور تایید الزامی است.");
+            throw new Error("احراز هویت لغو شد. برای ادامه باید تایید را انجام دهید.");
           }
         }
       }
 
-      // حالت جایگزین برای گوشی‌های فاقد اثر انگشت یا قفل صفحه
+      // حالت جایگزین برای گوشی‌های بدون اثر انگشت/قفل
       let fallbackId = (await dbGet("fallback_device_id")) || localStorage.getItem("fallback_device_id");
       if (!fallbackId) {
         const rand = crypto.getRandomValues(new Uint8Array(16));
@@ -215,32 +239,122 @@
       return { deviceId: fallbackId, authMethod: "جایگزین (بدون بیومتریک)" };
     }
 
-    // --- اسکنر زنده فقط دوربین پشت (بدون گالری و دوربین سلفی) ---
-    async function startRearScanner() {
-      readerWrap.style.display = "block";
-      stopBtn.style.display = "block";
-      html5QrCode = new Html5Qrcode("reader");
+    // --- مرحله ۱: دکمه تایید هویت ---
+    authBtn.addEventListener("click", async () => {
+      const lname = lastNameInput.value.trim();
+      const sid = studentIdInput.value.trim();
 
-      const config = { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1.0 };
+      if (lname.length < 2) {
+        setStatus("err", "لطفاً نام خانوادگی خود را به‌درستی وارد کنید.");
+        return;
+      }
+      if (!/^\d{5,15}$/.test(sid)) {
+        setStatus("err", "لطفاً شماره دانشجویی معتبر (فقط عدد انگلیسی) وارد کنید.");
+        return;
+      }
+
+      localStorage.setItem("student_last_name", lname);
+      localStorage.setItem("student_id", sid);
+      authBtn.disabled = true;
 
       try {
-        await html5QrCode.start({ facingMode: { exact: "environment" } }, config, onScanSuccess);
-      } catch {
-        // در برخی گوشی‌ها قید exact خطا می‌دهد؛ بازگشت به environment معمولی
-        await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
+        const auth = await authenticateDevice(sid);
+        verifiedDeviceId = auth.deviceId;
+        verifiedAuthMethod = auth.authMethod;
+
+        authBtn.textContent = "✅ هویت گوشی تایید شد";
+        authBtn.className = "btn-success";
+        authBadge.textContent = "روش تایید دستگاه: " + auth.authMethod;
+
+        scanBtn.disabled = false;
+        setStatus("ok", "هویت تایید شد. حالا روی دکمه سبز «باز کردن دوربین پشت» بزنید.");
+      } catch (err) {
+        setStatus("err", err.message || "خطا در احراز هویت دستگاه.");
+        authBtn.disabled = false;
       }
+    });
+
+    // --- مرحله ۲: باز کردن فقط دوربین پشت (بدون گالری و سلفی) ---
+    async function openRearCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("مرورگر اجازه دسترسی به دوربین را نمی‌دهد. مطمئن شوید لینک را در Chrome یا Safari باز کرده‌اید (نه داخل مرورگر تلگرام/ایتا).");
+      }
+      if (typeof jsQR === "undefined") {
+        throw new Error("کتابخانه اسکن QR بارگذاری نشد. اتصال اینترنت را بررسی و صفحه را رفرش کنید.");
+      }
+
+      // اول دوربین پشت به‌صورت قطعی درخواست می‌شود
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: "environment" } },
+          audio: false
+        });
+      } catch (firstErr) {
+        if (firstErr.name === "NotAllowedError" || firstErr.name === "PermissionDeniedError") {
+          throw firstErr;
+        }
+        // اگر درایور گوشی با قید exact خطا داد، سراغ انتخاب دوربین پشت با ideal می‌رویم
+        videoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+      }
+
+      video.srcObject = videoStream;
+      await video.play();
+
+      readerWrap.style.display = "block";
+      stopBtn.style.display = "block";
+      scanBtn.disabled = true;
+      setStatus("info", "دوربین پشت را به سمت QR Code روی تخته بگیرید...");
+
+      scanLoop();
     }
 
-    async function stopScanner() {
-      if (html5QrCode && html5QrCode.isScanning) {
-        await html5QrCode.stop();
-        html5QrCode.clear();
+    function stopCamera() {
+      if (scanFrameId) {
+        cancelAnimationFrame(scanFrameId);
+        scanFrameId = null;
       }
+      if (videoStream) {
+        videoStream.getTracks().forEach(t => t.stop());
+        videoStream = null;
+      }
+      video.srcObject = null;
       readerWrap.style.display = "none";
       stopBtn.style.display = "none";
+      if (verifiedDeviceId) scanBtn.disabled = false;
     }
 
-    async function onScanSuccess(decodedText) {
+    function scanLoop() {
+      if (!videoStream) return;
+
+      if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imgData.data, imgData.width, imgData.height, {
+          inversionAttempts: "dontInvert"
+        });
+
+        if (code) {
+          let decodedText = code.data;
+          // خواندن دقیق حروف فارسی UTF-8 از بایت‌های QR
+          if (code.binaryData && code.binaryData.length > 0) {
+            try {
+              decodedText = new TextDecoder("utf-8").decode(new Uint8Array(code.binaryData));
+            } catch {}
+          }
+          handleDecodedQR(decodedText);
+          return;
+        }
+      }
+      scanFrameId = requestAnimationFrame(scanLoop);
+    }
+
+    async function handleDecodedQR(decodedText) {
       if (isSubmitting) return;
       isSubmitting = true;
 
@@ -249,12 +363,14 @@
         qrData = JSON.parse(decodedText);
         if (!qrData.c || !qrData.b || !qrData.t) throw new Error();
       } catch {
-        setStatus("err", "این QR Code متعلق به سیستم حضور و غیاب نیست.");
         isSubmitting = false;
+        setStatus("err", "این QR Code متعلق به سیستم حضور و غیاب نیست. دوباره تلاش کنید.");
+        scanFrameId = requestAnimationFrame(scanLoop);
         return;
       }
 
-      await stopScanner();
+      stopCamera();
+      scanBtn.disabled = true;
       setStatus("info", "کلاس «" + qrData.c + "» شناسایی شد. در حال ثبت در لیست استاد...");
 
       try {
@@ -264,6 +380,7 @@
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
             studentId: studentIdInput.value.trim(),
+            lastName: lastNameInput.value.trim(),
             className: qrData.c,
             bucket: qrData.b,
             token: qrData.t,
@@ -278,42 +395,34 @@
         } else {
           setStatus("err", "❌ " + result.message);
         }
-      } catch (e) {
-        setStatus("err", "خطا در ارتباط با سرور گوگل‌شیت. اتصال اینترنت خود را بررسی کنید.");
+      } catch {
+        setStatus("err", "خطا در ارتباط با سرور گوگل‌شیت. اینترنت و لینک اسکریپت را بررسی کنید.");
       } finally {
-        startBtn.disabled = false;
+        scanBtn.disabled = false;
         isSubmitting = false;
       }
     }
 
-    startBtn.addEventListener("click", async () => {
-      const sid = studentIdInput.value.trim();
-      if (!/^\d{5,15}$/.test(sid)) {
-        setStatus("err", "لطفاً شماره دانشجویی معتبر (فقط عدد) وارد کنید.");
-        return;
-      }
-
-      localStorage.setItem("student_id", sid);
-      startBtn.disabled = true;
-
+    scanBtn.addEventListener("click", async () => {
       try {
-        const auth = await authenticateDevice(sid);
-        verifiedDeviceId = auth.deviceId;
-        verifiedAuthMethod = auth.authMethod;
-        authBadge.textContent = "روش تایید دستگاه: " + auth.authMethod;
-
-        setStatus("info", "دوربین پشت را به سمت QR Code روی تخته بگیرید...");
-        await startRearScanner();
+        await openRearCamera();
       } catch (err) {
-        setStatus("err", err.message || "خطا در راه‌اندازی دوربین یا احراز هویت.");
-        startBtn.disabled = false;
+        stopCamera();
+        let msg = err.message || String(err);
+        if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+          msg = "دسترسی به دوربین رد شده است. از تنظیمات مرورگر (آیکون قفل کنار آدرس سایت) اجازه Camera را روی Allow بگذارید.";
+        } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+          msg = "دوربین پشت روی این دستگاه پیدا نشد.";
+        } else if (err.name === "NotReadableError") {
+          msg = "دوربین در حال استفاده توسط برنامه دیگری است. آن را ببندید و دوباره تلاش کنید.";
+        }
+        setStatus("err", msg);
       }
     });
 
-    stopBtn.addEventListener("click", async () => {
-      await stopScanner();
-      startBtn.disabled = false;
-      setStatus("info", "اسکن متوقف شد.");
+    stopBtn.addEventListener("click", () => {
+      stopCamera();
+      setStatus("info", "دوربین بسته شد.");
     });
   </script>
 </body>
