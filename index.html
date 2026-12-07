@@ -3,108 +3,339 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>سامانه هوشمند حضور و غیاب</title>
+  <title>حضور | سامانه هوشمند حضور و غیاب</title>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; font-family: Tahoma, system-ui, sans-serif; }
-    body {
-      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
-      display: flex; align-items: center; justify-content: center; padding: 20px;
+    :root {
+      --bg-outer: #1b1d20;
+      --bg-stage: #121316;
+      --bg-card: #181a1e;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.28);
+      --text-main: #f3f4f6;
+      --text-muted: #8b8f98;
+      --text-dim: #555962;
     }
-    .card {
-      width: 100%; max-width: 460px; background: #1e293b;
-      border-radius: 20px; padding: 30px 24px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+
+    * { box-sizing: border-box; font-family: 'Vazirmatn', Tahoma, system-ui, sans-serif; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text-main);
+      background-color: var(--bg-outer);
+      background-image:
+        radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.065) 0%, transparent 48%),
+        radial-gradient(circle at 82% 85%, rgba(0, 0, 0, 0.55) 0%, transparent 55%),
+        linear-gradient(145deg, #25282d 0%, #15171a 55%, #0e0f12 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 1020px;
+      min-height: 600px;
+      background:
+        radial-gradient(circle at 70% 20%, rgba(255, 255, 255, 0.04) 0%, transparent 45%),
+        linear-gradient(160deg, #1b1d21 0%, #111215 100%);
+      border: 1px solid var(--border);
+      box-shadow: 0 35px 90px rgba(0, 0, 0, 0.72);
+      padding: 36px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+      background-size: 24px 24px;
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    /* نوار بالا */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      z-index: 2;
+    }
+
+    .brand {
+      text-decoration: none;
+      color: var(--text-main);
+      font-weight: 900;
+      font-size: 15px;
+      line-height: 1.05;
+      letter-spacing: 2px;
+      display: flex;
+      flex-direction: column;
+      border-right: 2px solid var(--text-main);
+      padding-right: 10px;
+    }
+
+    .nav {
+      display: flex;
+      gap: 28px;
+      font-size: 12px;
+    }
+
+    .nav a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.2s;
+      position: relative;
+      padding-bottom: 4px;
+    }
+
+    .nav a:hover, .nav a.active {
+      color: var(--text-main);
+    }
+
+    .nav a.active::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 100%;
+      height: 1px;
+      background: var(--text-main);
+    }
+
+    /* محتوای مرکزی */
+    .hero {
+      position: relative;
+      z-index: 2;
+      padding: 46px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       text-align: center;
     }
-    .logo-badge {
-      width: 62px; height: 62px; margin: 0 auto 14px;
-      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 16px; display: flex; align-items: center; justify-content: center;
-      color: #38bdf8;
+
+    .eyebrow {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 3px;
+      margin-bottom: 14px;
     }
-    h1 { margin: 0 0 8px; font-size: 21px; color: #38bdf8; }
-    p.desc { margin: 0 0 26px; font-size: 13.5px; color: #94a3b8; line-height: 1.7; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(38px, 7vw, 66px);
+      font-weight: 900;
+      letter-spacing: -1px;
+      color: var(--text-main);
+      text-shadow: 0 10px 35px rgba(0, 0, 0, 0.65);
+    }
+
+    .subtitle {
+      margin: 14px 0 44px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      max-width: 440px;
+      line-height: 1.9;
+    }
 
     .role-grid {
-      display: flex; flex-direction: column; gap: 14px;
+      width: 100%;
+      max-width: 680px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
     }
-    .role-btn {
-      display: flex; align-items: center; gap: 14px;
-      text-decoration: none; color: #f8fafc;
-      background: #0f172a; border: 1.5px solid #334155;
-      border-radius: 14px; padding: 16px 18px;
-      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+
+    .role-card {
+      text-decoration: none;
+      color: var(--text-main);
+      background: linear-gradient(160deg, #1d2025 0%, #141619 100%);
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      padding: 28px 26px;
       text-align: right;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 170px;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
     }
-    .role-btn:hover {
-      transform: translateY(-2px);
-      background: #162238;
+
+    .role-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-hover);
+      box-shadow: 0 26px 55px rgba(0, 0, 0, 0.65);
     }
-    .role-btn.student:hover { border-color: #10b981; }
-    .role-btn.teacher:hover { border-color: #38bdf8; }
 
-    .icon-box {
-      width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
+    .role-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
     }
-    .student .icon-box { background: rgba(16, 185, 129, 0.15); color: #34d399; }
-    .teacher .icon-box { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
 
-    .role-text { flex: 1; }
-    .role-title { display: block; font-size: 16px; font-weight: bold; margin-bottom: 4px; }
-    .role-sub { display: block; font-size: 12px; color: #94a3b8; }
+    .role-num {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      font-family: monospace;
+    }
 
-    .arrow { color: #64748b; font-size: 18px; }
-    .footer-note {
-      margin-top: 24px; font-size: 11.5px; color: #64748b;
+    .role-icon {
+      color: var(--text-muted);
+      transition: color 0.25s;
+    }
+
+    .role-card:hover .role-icon {
+      color: var(--text-main);
+    }
+
+    .role-title {
+      font-size: 19px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .role-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.75;
+      display: block;
+    }
+
+    .role-cta {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: color 0.2s;
+    }
+
+    .role-card:hover .role-cta {
+      color: var(--text-main);
+    }
+
+    /* نوار پایین */
+    .footer {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      position: relative;
+      z-index: 2;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .page-index {
+      font-family: monospace;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+    }
+
+    .scroll-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      letter-spacing: 2px;
+      font-size: 10.5px;
+    }
+
+    .scroll-mark span.line {
+      width: 36px;
+      height: 1px;
+      background: var(--text-dim);
+      display: inline-block;
+    }
+
+    @media (max-width: 720px) {
+      .stage { padding: 26px 22px; min-height: auto; }
+      .role-grid { grid-template-columns: 1fr; }
+      .nav { gap: 16px; }
+      .hero { padding: 34px 0; }
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="logo-badge">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="7" height="7"></rect>
-        <rect x="14" y="3" width="7" height="7"></rect>
-        <rect x="14" y="14" width="7" height="7"></rect>
-        <rect x="3" y="14" width="7" height="7"></rect>
-      </svg>
-    </div>
-
-    <h1>سامانه هوشمند حضور و غیاب</h1>
-    <p class="desc">برای ورود به سامانه، نقش خود را انتخاب کنید:</p>
-
-    <div class="role-grid">
-      <a href="student.html" class="role-btn student">
-        <div class="icon-box">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-            <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-          </svg>
-        </div>
-        <div class="role-text">
-          <span class="role-title">دانشجو</span>
-          <span class="role-sub">احراز هویت و اسکن QR Code کلاس</span>
-        </div>
-        <span class="arrow">←</span>
+  <main class="stage">
+    <header class="header">
+      <a href="asli.html" class="brand">
+        <span>حضـ</span>
+        <span>ـور</span>
       </a>
+      <nav class="nav">
+        <a href="asli.html" class="active">صفحه اصلی</a>
+        <a href="index.html">دانشجو</a>
+        <a href="teacher.html">استاد</a>
+      </nav>
+    </header>
 
-      <a href="teacher.html" class="role-btn teacher">
-        <div class="icon-box">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-            <circle cx="12" cy="7" r="4"></circle>
-          </svg>
-        </div>
-        <div class="role-text">
-          <span class="role-title">استاد</span>
-          <span class="role-sub">ورود به حساب کاربری، ساخت QR و مشاهده لیست‌ها</span>
-        </div>
-        <span class="arrow">←</span>
-      </a>
-    </div>
+    <section class="hero">
+      <div class="eyebrow">SMART ATTENDANCE SYSTEM</div>
+      <h1>سامانه حضور</h1>
+      <p class="subtitle">
+        ثبت حضور و غیاب هوشمند با کد QR پویا، تایید هویت دستگاه و آرشیو اختصاصی برای هر استاد.
+      </p>
 
-    <div class="footer-note">ثبت حضور با QR پویا و تایید هویت دستگاه</div>
-  </div>
+      <div class="role-grid">
+        <a href="index.html" class="role-card">
+          <div class="role-top">
+            <span class="role-num">01 / STUDENT</span>
+            <svg class="role-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+            </svg>
+          </div>
+          <div>
+            <span class="role-title">ورود دانشجو</span>
+            <span class="role-desc">تایید هویت دانشجو و اسکن مستقیم QR Code کلاس از طریق دوربین پشت</span>
+          </div>
+          <div class="role-cta">
+            <span>ادامه به پنل دانشجو</span>
+            <span>←</span>
+          </div>
+        </a>
+
+        <a href="teacher.html" class="role-card">
+          <div class="role-top">
+            <span class="role-num">02 / TEACHER</span>
+            <svg class="role-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <div>
+            <span class="role-title">ورود استاد</span>
+            <span class="role-desc">مدیریت حساب کاربری، نمایش QR پویا، لیست زنده حاضران و خروجی اکسل</span>
+          </div>
+          <div class="role-cta">
+            <span>ادامه به پنل استاد</span>
+            <span>←</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="page-index">.01</div>
+      <div class="scroll-mark">
+        <span>QR · WEBAUTHN</span>
+        <span class="line"></span>
+      </div>
+    </footer>
+  </main>
 </body>
 </html>
