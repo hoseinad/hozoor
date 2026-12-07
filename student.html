@@ -349,7 +349,7 @@
           <div class="step-item">
             <span class="step-num">02</span>
             <div>
-              <span class="step-title">احراز هویت سطح سیستم‌عامل (Passkey)</span>
+              <span class="step-title">احراز هویت بیومتریک دستگاه</span>
               <span class="step-desc">قفل هوشمند گوشی و بررسی مشخصات سخت‌افزاری دستگاه</span>
             </div>
           </div>
@@ -366,7 +366,6 @@
       <div class="form-card">
         <h2>فرم ثبت حضور و غیاب</h2>
 
-        <!-- پیام مسدودسازی مرورگر غیرمجاز -->
         <div id="browserBlockBox" class="browser-block">
           <strong>مرورگر فعلی مجاز نیست</strong><br />
           برای جلوگیری از تقلب، ثبت حضور فقط در مرورگر <strong>Google Chrome</strong> (اندروید / کامپیوتر) یا <strong>Safari</strong> (آیفون) امکان‌پذیر است.
@@ -438,7 +437,6 @@
     if (savedStudent) studentIdInput.value = savedStudent;
     if (savedLastName) lastNameInput.value = savedLastName;
 
-    // --- لایه ۱: قفل مرورگر مجاز (فقط Chrome و Safari اصلی) ---
     async function enforceAllowedBrowser() {
       const ua = navigator.userAgent || "";
       const isIOS = /iPhone|iPad|iPod/i.test(ua);
@@ -462,7 +460,6 @@
       } else if (isAndroid) {
         allowed = /Chrome\/\d+/i.test(ua);
       } else {
-        // دسکتاپ: فقط Chrome یا Safari
         allowed = /Chrome\/\d+|Safari\/\d+/i.test(ua);
       }
 
@@ -482,7 +479,6 @@
       }
     });
 
-    // --- لایه ۳: ساخت امضای سخت‌افزاری مستقل از مرورگر + دریافت IP ---
     async function computeSha256Hex(text) {
       if (window.crypto && crypto.subtle) {
         const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -557,7 +553,6 @@
       }
     }
 
-    // آماده‌سازی در پس‌زمینه
     enforceAllowedBrowser().then(async ok => {
       if (!ok) return;
       cachedDeviceSig = await buildDeviceSignature();
@@ -626,7 +621,7 @@
       return arr.buffer;
     }
 
-    // --- لایه ۲: احراز هویت ارتقایافته با Passkey سطح سیستم‌عامل ---
+    // احراز هویت مستقیم بیومتریک بدون خطای No passkeys available
     async function authenticateDevice(studentId) {
       let canUseWebAuthn = false;
       if (window.PublicKeyCredential && navigator.credentials) {
@@ -641,50 +636,29 @@
         const savedCredId = (await dbGet("webauthn_id")) || localStorage.getItem("webauthn_id");
         const challenge = crypto.getRandomValues(new Uint8Array(32));
 
-        // اگر کلید در حافظه مرورگر هست، مستقیم تایید شود
-        if (savedCredId) {
-          try {
+        try {
+          if (savedCredId) {
             setStatus("info", "لطفاً با اثر انگشت، چهره یا قفل گوشی هویت خود را تایید کنید...");
             await navigator.credentials.get({
               publicKey: {
                 challenge,
-                allowCredentials: [{ id: base64UrlToBuf(savedCredId), type: "public-key" }],
+                allowCredentials: [
+                  {
+                    id: base64UrlToBuf(savedCredId),
+                    type: "public-key",
+                    transports: ["internal"]
+                  }
+                ],
                 userVerification: "required",
                 timeout: 60000
               }
             });
-            return { deviceId: "WA-" + savedCredId.slice(0, 28), authMethod: "Passkey (بیومتریک)" };
-          } catch (err) {
-            if (err.name === "NotAllowedError") {
-              throw new Error("احراز هویت لغو شد. برای ادامه باید تایید را انجام دهید.");
-            }
-          }
-        } else {
-          // اگر حافظه مرورگر خالی است (مثلاً تب ناشناس یا پاک شدن کش)، اول Passkey سطح سیستم‌عامل را چک کن
-          try {
-            setStatus("info", "در حال بررسی کلید هویت ذخیره شده روی سیستم‌عامل گوشی...");
-            const existingCred = await navigator.credentials.get({
-              publicKey: {
-                challenge,
-                userVerification: "required",
-                timeout: 45000
-              }
-            });
-            if (existingCred && existingCred.rawId) {
-              const recoveredId = bufToBase64Url(existingCred.rawId);
-              localStorage.setItem("webauthn_id", recoveredId);
-              await dbSet("webauthn_id", recoveredId);
-              return { deviceId: "WA-" + recoveredId.slice(0, 28), authMethod: "Passkey سیستم‌عامل" };
-            }
-          } catch {
-            // هیچ Passkey قبلی روی گوشی نبود؛ ساخت Passkey جدید
-          }
-
-          try {
-            setStatus("info", "ثبت اولیه دستگاه: لطفاً با اثر انگشت، چهره یا رمز گوشی تایید کنید...");
+            return { deviceId: "WA-" + savedCredId.slice(0, 28), authMethod: "بیومتریک (WebAuthn)" };
+          } else {
+            setStatus("info", "لطفاً با اثر انگشت، تشخیص چهره یا رمز گوشی هویت خود را ثبت کنید...");
             const cred = await navigator.credentials.create({
               publicKey: {
-                challenge: crypto.getRandomValues(new Uint8Array(32)),
+                challenge,
                 rp: { name: "سیستم حضور و غیاب دانشگاه" },
                 user: {
                   id: new TextEncoder().encode(studentId),
@@ -697,8 +671,7 @@
                 ],
                 authenticatorSelection: {
                   authenticatorAttachment: "platform",
-                  residentKey: "required",
-                  requireResidentKey: true,
+                  residentKey: "preferred",
                   userVerification: "required"
                 },
                 timeout: 60000
@@ -707,11 +680,11 @@
             const credId = bufToBase64Url(cred.rawId);
             localStorage.setItem("webauthn_id", credId);
             await dbSet("webauthn_id", credId);
-            return { deviceId: "WA-" + credId.slice(0, 28), authMethod: "Passkey (بیومتریک)" };
-          } catch (err) {
-            if (err.name === "NotAllowedError") {
-              throw new Error("احراز هویت لغو شد. برای ادامه باید تایید را انجام دهید.");
-            }
+            return { deviceId: "WA-" + credId.slice(0, 28), authMethod: "بیومتریک (WebAuthn)" };
+          }
+        } catch (err) {
+          if (err.name === "NotAllowedError") {
+            throw new Error("احراز هویت لغو شد. برای ادامه باید اثر انگشت یا رمز گوشی را تایید کنید.");
           }
         }
       }
