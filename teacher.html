@@ -238,6 +238,17 @@
       box-shadow: none;
     }
 
+    .btn-mini {
+      flex: 1;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: none;
+    }
+
     .row { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
     .row > * { flex: 1; min-width: 210px; }
     .row-nowrap { display: flex; gap: 10px; align-items: flex-end; margin-top: 10px; }
@@ -245,6 +256,7 @@
     .date-inputs { display: flex; gap: 8px; align-items: center; }
     .date-inputs input { text-align: center; padding: 10px 4px; }
     .date-inputs .slash { color: var(--text-dim); font-weight: bold; }
+    .date-quick { display: flex; gap: 8px; margin-top: 10px; }
 
     .topbar {
       display: flex;
@@ -536,6 +548,9 @@
                 <span class="slash">/</span>
                 <input type="text" id="filterYear" inputmode="numeric" maxlength="4" placeholder="سال" />
               </div>
+              <div class="date-quick">
+                <button type="button" class="btn-mini" id="btnTodayDate">تاریخ امروز</button>
+              </div>
             </div>
           </div>
 
@@ -626,6 +641,7 @@
     const filterYear = document.getElementById("filterYear");
     const filterMonth = document.getElementById("filterMonth");
     const filterDay = document.getElementById("filterDay");
+    const btnTodayDate = document.getElementById("btnTodayDate");
     const loadArchiveBtn = document.getElementById("loadArchiveBtn");
     const downloadExcelBtn = document.getElementById("downloadExcelBtn");
     const archiveMsg = document.getElementById("archiveMsg");
@@ -667,6 +683,19 @@
         return `<span class="flag-warn">${escapeHtml(f)}</span>`;
       }
       return `<span class="flag-ok">عادی</span>`;
+    }
+
+    function setDateInputs(shamsiStr) {
+      if (!shamsiStr || !shamsiStr.includes("/")) {
+        filterYear.value = "";
+        filterMonth.value = "";
+        filterDay.value = "";
+        return;
+      }
+      const parts = shamsiStr.split("/");
+      filterYear.value = parts[0] || "";
+      filterMonth.value = parts[1] || "";
+      filterDay.value = parts[2] || "";
     }
 
     function resetArchiveView() {
@@ -853,6 +882,15 @@
       qrView.style.display = "none";
       listView.style.display = "block";
       renderAllClassDropdowns();
+    });
+
+    btnTodayDate.addEventListener("click", () => {
+      if (todayShamsi) {
+        setDateInputs(todayShamsi);
+        loadArchive();
+      } else {
+        showMsg(archiveMsg, "err", "تاریخ امروز هنوز از سرور دریافت نشده است؛ می‌توانید دستی تایپ کنید.");
+      }
     });
 
     [filterDay, filterMonth, filterYear].forEach(inp => {
