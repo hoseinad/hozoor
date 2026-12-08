@@ -249,6 +249,29 @@
       box-shadow: none;
     }
 
+    .saved-dates-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      align-items: center;
+    }
+    .saved-dates-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-left: 4px;
+    }
+    .date-chip {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: none;
+      direction: ltr;
+    }
+
     .row { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
     .row > * { flex: 1; min-width: 210px; }
     .row-nowrap { display: flex; gap: 10px; align-items: flex-end; margin-top: 10px; }
@@ -552,6 +575,7 @@
                 <button type="button" class="btn-mini" id="btnTodayDate">تاریخ امروز</button>
                 <button type="button" class="btn-mini" id="btnClearDate">همه تاریخ‌ها</button>
               </div>
+              <div id="savedDatesWrap" class="saved-dates-wrap" style="display:none;"></div>
             </div>
           </div>
 
@@ -644,6 +668,7 @@
     const filterDay = document.getElementById("filterDay");
     const btnTodayDate = document.getElementById("btnTodayDate");
     const btnClearDate = document.getElementById("btnClearDate");
+    const savedDatesWrap = document.getElementById("savedDatesWrap");
     const loadArchiveBtn = document.getElementById("loadArchiveBtn");
     const downloadExcelBtn = document.getElementById("downloadExcelBtn");
     const archiveMsg = document.getElementById("archiveMsg");
@@ -701,7 +726,7 @@
     }
 
     function getManualShamsiDate() {
-      const y = toEnglishDigits(filterYear.value.trim());
+      let y = toEnglishDigits(filterYear.value.trim());
       const m = toEnglishDigits(filterMonth.value.trim());
       const d = toEnglishDigits(filterDay.value.trim());
 
@@ -709,6 +734,10 @@
 
       if (!y || !m || !d) {
         return { ok: false, error: "لطفاً هر سه فیلد روز، ماه و سال را کامل وارد کنید (یا برای دیدن همه تاریخ‌ها خالی بگذارید)." };
+      }
+
+      if (/^\d{2}$/.test(y)) {
+        y = "14" + y;
       }
 
       if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(m) || !/^\d{1,2}$/.test(d)) {
@@ -726,6 +755,28 @@
       filterMonth.value = String(mNum).padStart(2, "0");
       filterDay.value = String(dNum).padStart(2, "0");
       return { ok: true, value: formatted };
+    }
+
+    function renderSavedDates(dates) {
+      if (!Array.isArray(dates) || dates.length === 0) {
+        savedDatesWrap.style.display = "none";
+        savedDatesWrap.innerHTML = "";
+        return;
+      }
+      savedDatesWrap.style.display = "flex";
+      savedDatesWrap.innerHTML =
+        '<span class="saved-dates-label">تاریخ‌های ثبت‌شده:</span>' +
+        dates
+          .slice(0, 8)
+          .map(d => `<button type="button" class="date-chip" data-date="${escapeHtml(d)}">${escapeHtml(d)}</button>`)
+          .join("");
+
+      savedDatesWrap.querySelectorAll(".date-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setDateInputs(btn.getAttribute("data-date"));
+          loadArchive(false);
+        });
+      });
     }
 
     function showMsg(el, type, text) {
@@ -888,13 +939,17 @@
       loadArchive(false);
     });
 
-    // همگام‌سازی همزمان هر دو لیست کلاس (برگزاری کلاس + فیلتر آرشیو)
+    [filterDay, filterMonth, filterYear].forEach(inp => {
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter") loadArchive(false);
+      });
+    });
+
     function renderAllClassDropdowns(preferredQrClass, preferredFilterClass) {
       const classes = Array.isArray(currentTeacher.classes) ? currentTeacher.classes : [];
       const prevQr = preferredQrClass !== undefined ? preferredQrClass : classSelect.value;
       const prevFilter = preferredFilterClass !== undefined ? preferredFilterClass : filterClass.value;
 
-      // ۱. لیست بخش برگزاری کلاس
       classSelect.innerHTML = "";
       if (classes.length === 0) {
         const emptyOpt = document.createElement("option");
@@ -913,7 +968,6 @@
         deleteClassBtn.disabled = false;
       }
 
-      // ۲. لیست بخش فیلتر بر اساس کلاس در آرشیو
       filterClass.innerHTML = '<option value="ALL">همه کلاس‌ها</option>';
       classes.forEach(c => {
         const opt = document.createElement("option");
@@ -931,7 +985,10 @@
       deleteFilterClassBtn.disabled = !filterClass.value || filterClass.value === "ALL";
     }
 
-    filterClass.addEventListener("change", updateFilterDeleteButtonState);
+    filterClass.addEventListener("change", () => {
+      updateFilterDeleteButtonState();
+      loadArchive(false);
+    });
 
     async function syncClassesToServer() {
       try {
@@ -944,7 +1001,6 @@
       } catch {}
     }
 
-    // تابع واحد برای حذف کلاس و همگام‌سازی همزمان در هر دو بخش
     async function deleteClassByName(className, triggeredFromArchive) {
       if (!className || className === "ALL") return;
       const confirmed = confirm(
@@ -1159,6 +1215,8 @@
           currentTeacher.classes = res.teacherClasses;
           renderAllClassDropdowns(undefined, selectedClass);
         }
+
+        renderSavedDates(res.availableDates || []);
 
         currentArchiveRecords = res.records || [];
         archiveCount.textContent = currentArchiveRecords.length;
