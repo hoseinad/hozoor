@@ -238,40 +238,6 @@
       box-shadow: none;
     }
 
-    .btn-mini {
-      flex: 1;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      padding: 6px 8px;
-      font-size: 11px;
-      font-weight: 500;
-      box-shadow: none;
-    }
-
-    .saved-dates-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-      align-items: center;
-    }
-    .saved-dates-label {
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-left: 4px;
-    }
-    .date-chip {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      padding: 3px 9px;
-      font-size: 11px;
-      font-weight: 500;
-      box-shadow: none;
-      direction: ltr;
-    }
-
     .row { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
     .row > * { flex: 1; min-width: 210px; }
     .row-nowrap { display: flex; gap: 10px; align-items: flex-end; margin-top: 10px; }
@@ -279,7 +245,6 @@
     .date-inputs { display: flex; gap: 8px; align-items: center; }
     .date-inputs input { text-align: center; padding: 10px 4px; }
     .date-inputs .slash { color: var(--text-dim); font-weight: bold; }
-    .date-quick { display: flex; gap: 8px; margin-top: 10px; }
 
     .topbar {
       display: flex;
@@ -571,11 +536,6 @@
                 <span class="slash">/</span>
                 <input type="text" id="filterYear" inputmode="numeric" maxlength="4" placeholder="سال" />
               </div>
-              <div class="date-quick">
-                <button type="button" class="btn-mini" id="btnTodayDate">تاریخ امروز</button>
-                <button type="button" class="btn-mini" id="btnClearDate">همه تاریخ‌ها</button>
-              </div>
-              <div id="savedDatesWrap" class="saved-dates-wrap" style="display:none;"></div>
             </div>
           </div>
 
@@ -608,7 +568,7 @@
                 </tr>
               </thead>
               <tbody id="archiveTableBody">
-                <tr><td colspan="8" class="empty-row">برای مشاهده لیست روی «نمایش / بروزرسانی لیست» بزنید.</td></tr>
+                <tr><td colspan="8" class="empty-row">تاریخ مورد نظر را وارد کنید و روی «نمایش / بروزرسانی لیست» بزنید.</td></tr>
               </tbody>
             </table>
           </div>
@@ -666,9 +626,6 @@
     const filterYear = document.getElementById("filterYear");
     const filterMonth = document.getElementById("filterMonth");
     const filterDay = document.getElementById("filterDay");
-    const btnTodayDate = document.getElementById("btnTodayDate");
-    const btnClearDate = document.getElementById("btnClearDate");
-    const savedDatesWrap = document.getElementById("savedDatesWrap");
     const loadArchiveBtn = document.getElementById("loadArchiveBtn");
     const downloadExcelBtn = document.getElementById("downloadExcelBtn");
     const archiveMsg = document.getElementById("archiveMsg");
@@ -684,7 +641,7 @@
     let livePollInterval = null;
     let lastBucket = -1;
     let currentArchiveRecords = [];
-    let lastSelectedDate = "ALL";
+    let lastSelectedDate = "";
 
     function toEnglishDigits(str) {
       return String(str || "")
@@ -712,17 +669,13 @@
       return `<span class="flag-ok">عادی</span>`;
     }
 
-    function setDateInputs(shamsiStr) {
-      if (!shamsiStr || !shamsiStr.includes("/")) {
-        filterYear.value = "";
-        filterMonth.value = "";
-        filterDay.value = "";
-        return;
-      }
-      const parts = shamsiStr.split("/");
-      filterYear.value = parts[0] || "";
-      filterMonth.value = parts[1] || "";
-      filterDay.value = parts[2] || "";
+    function resetArchiveView() {
+      currentArchiveRecords = [];
+      archiveCount.textContent = "0";
+      archiveSuspectBadge.style.display = "none";
+      hideMsg(archiveMsg);
+      archiveTableBody.innerHTML =
+        '<tr><td colspan="8" class="empty-row">تاریخ مورد نظر را وارد کنید و روی «نمایش / بروزرسانی لیست» بزنید.</td></tr>';
     }
 
     function getManualShamsiDate() {
@@ -730,10 +683,8 @@
       const m = toEnglishDigits(filterMonth.value.trim());
       const d = toEnglishDigits(filterDay.value.trim());
 
-      if (!y && !m && !d) return { ok: true, value: "ALL" };
-
       if (!y || !m || !d) {
-        return { ok: false, error: "لطفاً هر سه فیلد روز، ماه و سال را کامل وارد کنید (یا برای دیدن همه تاریخ‌ها خالی بگذارید)." };
+        return { ok: false, error: "لطفاً روز، ماه و سال را وارد کنید." };
       }
 
       if (/^\d{2}$/.test(y)) {
@@ -755,28 +706,6 @@
       filterMonth.value = String(mNum).padStart(2, "0");
       filterDay.value = String(dNum).padStart(2, "0");
       return { ok: true, value: formatted };
-    }
-
-    function renderSavedDates(dates) {
-      if (!Array.isArray(dates) || dates.length === 0) {
-        savedDatesWrap.style.display = "none";
-        savedDatesWrap.innerHTML = "";
-        return;
-      }
-      savedDatesWrap.style.display = "flex";
-      savedDatesWrap.innerHTML =
-        '<span class="saved-dates-label">تاریخ‌های ثبت‌شده:</span>' +
-        dates
-          .slice(0, 8)
-          .map(d => `<button type="button" class="date-chip" data-date="${escapeHtml(d)}">${escapeHtml(d)}</button>`)
-          .join("");
-
-      savedDatesWrap.querySelectorAll(".date-chip").forEach(btn => {
-        btn.addEventListener("click", () => {
-          setDateInputs(btn.getAttribute("data-date"));
-          loadArchive(false);
-        });
-      });
     }
 
     function showMsg(el, type, text) {
@@ -900,6 +829,7 @@
       dashboardSection.style.display = "block";
       hideMsg(authMsg);
       renderAllClassDropdowns();
+      resetArchiveView();
     }
 
     logoutBtn.addEventListener("click", () => {
@@ -922,26 +852,12 @@
       navQrTab.classList.remove("active");
       qrView.style.display = "none";
       listView.style.display = "block";
-      loadArchive(true);
-    });
-
-    btnTodayDate.addEventListener("click", () => {
-      if (todayShamsi) {
-        setDateInputs(todayShamsi);
-        loadArchive(false);
-      } else {
-        showMsg(archiveMsg, "err", "تاریخ امروز هنوز از سرور دریافت نشده است؛ می‌توانید دستی تایپ کنید.");
-      }
-    });
-
-    btnClearDate.addEventListener("click", () => {
-      setDateInputs("");
-      loadArchive(false);
+      renderAllClassDropdowns();
     });
 
     [filterDay, filterMonth, filterYear].forEach(inp => {
       inp.addEventListener("keydown", e => {
-        if (e.key === "Enter") loadArchive(false);
+        if (e.key === "Enter") loadArchive();
       });
     });
 
@@ -987,7 +903,6 @@
 
     filterClass.addEventListener("change", () => {
       updateFilterDeleteButtonState();
-      loadArchive(false);
     });
 
     async function syncClassesToServer() {
@@ -1018,7 +933,6 @@
 
       if (triggeredFromArchive) {
         showMsg(archiveMsg, "ok", "کلاس «" + className + "» از هر دو لیست حذف شد.");
-        loadArchive(false);
       } else {
         showMsg(dashMsg, "ok", "کلاس «" + className + "» از هر دو لیست حذف شد.");
       }
@@ -1173,21 +1087,17 @@
       } catch {}
     }
 
-    loadArchiveBtn.addEventListener("click", () => loadArchive(false));
+    loadArchiveBtn.addEventListener("click", loadArchive);
 
-    async function loadArchive(isFirstLoad) {
+    async function loadArchive() {
       if (!currentTeacher) return;
-
-      if (isFirstLoad && todayShamsi && !filterYear.value && !filterMonth.value && !filterDay.value) {
-        setDateInputs(todayShamsi);
-      }
 
       const dateCheck = getManualShamsiDate();
       if (!dateCheck.ok) {
         return showMsg(archiveMsg, "err", dateCheck.error);
       }
 
-      const selectedClass = isFirstLoad ? "ALL" : (filterClass.value || "ALL");
+      const selectedClass = filterClass.value || "ALL";
       const selectedDate = dateCheck.value;
       lastSelectedDate = selectedDate;
 
@@ -1215,8 +1125,6 @@
           currentTeacher.classes = res.teacherClasses;
           renderAllClassDropdowns(undefined, selectedClass);
         }
-
-        renderSavedDates(res.availableDates || []);
 
         currentArchiveRecords = res.records || [];
         archiveCount.textContent = currentArchiveRecords.length;
@@ -1279,7 +1187,7 @@
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const safeDate = (lastSelectedDate || "all").replace(/\//g, "-");
+      const safeDate = (lastSelectedDate || "attendance").replace(/\//g, "-");
       a.href = url;
       a.download = `attendance_${currentTeacher.username}_${safeDate}.csv`;
       document.body.appendChild(a);
